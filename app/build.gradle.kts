@@ -33,8 +33,8 @@ android {
         applicationId = "de.kriz.sprachassistent.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.2.6"
+        versionCode = 9
+        versionName = "0.2.7"
         manifestPlaceholders["assistantLabel"] = "Sprachassistent"
     }
 

@@ -22,10 +22,11 @@ class WeltblickSummaryProvider : ContentProvider() {
             return Bundle().apply { putBoolean("ready", ModelDownloader(app).isInstalled) }
         }
         val text = extras?.getString("text").orEmpty().trim()
-        require(method in setOf("summarize", "compare") && text.length in 20..18000)
+        require(method in setOf("summarize", "compare", "translate") &&
+            text.length in (if (method == "translate") 1..2200 else 20..18000))
         return Bundle().apply {
             try {
-                putString("summary", runBlocking { app.analysis.summarizeNews(text, method == "compare") })
+                putString("summary", runBlocking { app.analysis.processNews(text, method) })
             } catch (error: Exception) {
                 putString("error", error.message ?: "Lokale Auswertung fehlgeschlagen.")
             }
