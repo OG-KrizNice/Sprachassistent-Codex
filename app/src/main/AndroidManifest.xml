@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <permission
+        android:name="de.kriz.sprachassistent.permission.WELTBLICK_SUMMARY"
+        android:protectionLevel="signature" />
 
     <application
         android:name=".AssistantApplication"
@@ -26,6 +29,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <provider
+            android:name=".WeltblickSummaryProvider"
+            android:authorities="${applicationId}.weltblick"
+            android:exported="true"
+            android:permission="de.kriz.sprachassistent.permission.WELTBLICK_SUMMARY" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
