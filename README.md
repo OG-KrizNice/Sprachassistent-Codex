@@ -2,6 +2,10 @@
 
 Android-App für deutsche Offline-Transkription, lokale KI-Auswertung und Tagesnotizen. Die App zeichnet Sprache auf, transkribiert sie mit Vosk und kann mit Gemma Tageszusammenfassungen und Korrekturvorschläge erzeugen. Das deutsche Sprachmodell und das KI-Modell werden separat in den Einstellungen geladen. Die Auswertung läuft auf dem Gerät.
 
+![App-Vorschau mit Startseite, Tageszusammenfassung und zwei Beispielaufnahmen](docs/sprachassistent-vorschau.gif)
+
+Die Vorschau zeigt mit Beispieldaten, wie du von der Tageskarte zur Zusammenfassung, zu deinen Notizen und zu den Aufnahmen gelangst.
+
 ## Android installieren und aktualisieren
 
 Die [GitHub Releases](https://github.com/OG-KrizNice/Sprachassistent-Codex/releases) sind der Download-Kanal für Android. Unter **Einstellungen → App-Updates** zeigt die App ihre Version. **Auf Updates prüfen** zeigt neuere Releases an. Den APK-Download öffnet die App im Browser, die Installation bestätigt man über Android.
