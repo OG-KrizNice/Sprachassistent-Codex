@@ -4,19 +4,24 @@ Android-App für deutsche Offline-Transkription, lokale KI-Auswertung und Tagesn
 
 ## Android installieren und aktualisieren
 
-Die [GitHub Releases](https://github.com/OG-KrizNice/Sprachassistent-Codex/releases) sind der Download-Kanal für Android-Testversionen. Ab 0.2.4 zeigt **Einstellungen → App-Updates** die installierte Version. **Auf Updates prüfen** sucht nach neueren veröffentlichten Android-Versionen. Den APK-Download öffnet die App im Browser, die Installation bestätigt man über Android.
+Die [GitHub Releases](https://github.com/OG-KrizNice/Sprachassistent-Codex/releases) sind der Download-Kanal für Android. Unter **Einstellungen → App-Updates** zeigt die App ihre Version. **Auf Updates prüfen** zeigt neuere Releases an. Den APK-Download öffnet die App im Browser, die Installation bestätigt man über Android.
 
-Ein Update über eine bestehende Installation braucht deren Signatur. Bei einem Signaturkonflikt bleibt die App am besten installiert, damit ihre lokalen Aufnahmen und Modelle erhalten bleiben.
+Ab 0.2.5 haben öffentliche APKs die dauerhafte App-ID `de.kriz.sprachassistent.app` und ein festes Signierzertifikat. Die erste Installation läuft parallel zu 0.2.4 und den bisherigen Test-APKs. Die ältere Installation enthält weiterhin ihre lokalen Daten. Weitere Updates für die dauerhafte App-ID werden über die neue App installiert und behalten deren Daten.
 
 ## Aus dem Quellcode bauen
 
-JDK 17 oder 21 und Android SDK 36 installieren. Das Repository in Android Studio öffnen oder mit dem Gradle Wrapper `:app:assembleDebug` ausführen. Signierte Test-Updates werden mit `:app:assembleRelease -PupdateBuild=true` gebaut. `SPRACHASSISTENT_DEBUG_KEYSTORE` muss dabei auf den vorhandenen privaten Test-Keystore zeigen. Der Build prüft das Zertifikat gegen das Zertifikat der verteilten 0.2.3.
+JDK 17 oder 21 und Android SDK 36 installieren. Das Repository in Android Studio öffnen oder mit dem Gradle Wrapper `:app:assembleDebug` ausführen. Für ein signiertes `:app:assembleRelease` setzen Maintainer `SPRACHASSISTENT_RELEASE_KEYSTORE` auf den privaten PKCS#12-Keystore und `SPRACHASSISTENT_RELEASE_PASSWORD` auf dessen Passwort. Der Build gleicht das Zertifikat mit dem dauerhaften Release-Zertifikat ab. Schlüssel und Passwort gehören in die private Sicherung.
 
 ## Release-Kanal
 
-- **Android** verwendet stabile GitHub-Releases mit Tags wie `v0.2.4` und dem APK-Namen `Sprachassistent-Lokal-KI-0.2.4-Android.apk`. Version und `versionCode` bei jedem Update erhöhen.
+- **Android** verwendet stabile GitHub-Releases mit Tags wie `v0.2.5` und dem APK-Namen `Sprachassistent-Lokal-KI-0.2.5-Android-Stable.apk`. Version und `versionCode` bei jedem Update erhöhen.
 - **Windows** ist als Portierung vorgesehen. Ihre Updateprüfung kann denselben Release-Kanal mit einem eigenen Windows-Installationspaket nutzen.
 - **iOS** ist als Portierung vorgesehen. Installation und Aktualisierung laufen für diese Portierung über TestFlight oder den App Store.
+
+## Änderungen in 0.2.5
+
+- Die Startseite bündelt Aufnahmen nach Tagen. Jede Tageskarte öffnet Aufnahmen, Notizen und die Tageszusammenfassung.
+- Feste App-ID und Signatur für zukünftige Android-Updates.
 
 ## Änderungen in 0.2.4
 

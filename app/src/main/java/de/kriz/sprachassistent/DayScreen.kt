@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
@@ -66,14 +68,16 @@ internal val dayDateFormat: DateTimeFormatter =
     DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMANY)
 
 @Composable
-internal fun DayOverview(
+internal fun HomeDays(
     recordings: List<RecordingItem>,
     dates: List<LocalDate>,
-    onClose: () -> Unit,
+    today: LocalDate,
+    listState: LazyListState,
     onOpen: (LocalDate) -> Unit,
-    onUsage: () -> Unit
+    onUsage: () -> Unit,
+    footer: @Composable () -> Unit,
+    content: LazyListScope.() -> Unit
 ) {
-    BackHandler(onBack = onClose)
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     if (showCalendar) {
         DayCalendar(earliestYear = dates.minOfOrNull { it.year }, onDismiss = { showCalendar = false }) {
@@ -84,10 +88,12 @@ internal fun DayOverview(
     val counts = remember(recordings) { recordings.groupingBy { it.day }.eachCount() }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
+        state = listState,
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { EditorialHeading("Tagesübersicht", "Zur Aufnahme", onClose) }
+        content()
+        item { Text("Aufnahmen nach Tag", style = MaterialTheme.typography.titleLarge) }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { showCalendar = true }) { Text("Datum wählen") }
@@ -107,7 +113,10 @@ internal fun DayOverview(
             ) {
                 Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(date.format(dayDateFormat), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (date == today) "Heute · ${date.format(dayDateFormat)}" else date.format(dayDateFormat),
+                            style = MaterialTheme.typography.titleMedium
+                        )
                         Text(
                             if (count == 1) "1 Aufnahme" else "$count Aufnahmen",
                             style = MaterialTheme.typography.bodyMedium,
@@ -119,6 +128,7 @@ internal fun DayOverview(
                 }
             }
         }
+        item { footer() }
     }
 }
 

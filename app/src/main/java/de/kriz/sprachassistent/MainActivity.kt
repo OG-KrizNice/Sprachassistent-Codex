@@ -33,8 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -212,7 +211,7 @@ private fun HomeScreen(
     LaunchedEffect(openModelsRequest) { if (openModelsRequest > 0) showModels = true }
     val dayStore = remember(context) { DayStore(context.applicationContext) }
     var showUsage by rememberSaveable { mutableStateOf(false) }
-    var showDays by rememberSaveable { mutableStateOf(false) }
+    val homeListState = rememberLazyListState()
     var selectedDay by rememberSaveable { mutableStateOf<String?>(null) }
     var editingTranscript by remember { mutableStateOf(false) }
     var question by remember { mutableStateOf("") }
@@ -322,7 +321,7 @@ private fun HomeScreen(
         ModelsScreen(aiState, appearance, onAppearance, onPrepareSpeech = aiViewModel::prepareGermanSpeech, onBack = { showModels = false })
     } else if (showUsage) {
         UsageScreen(recordings, onBack = { showUsage = false })
-    } else if (showDays && date != null) {
+    } else if (date != null) {
         key(date) {
             DayScreen(
                 date = date,
@@ -335,21 +334,16 @@ private fun HomeScreen(
                 recordingCard = recordingCard
             )
         }
-    } else if (showDays) {
-        val dates = (recordings.map { it.day } + dayStore.dates() + LocalDate.now()).distinct().sortedDescending()
-        DayOverview(
-            recordings, dates,
-            onClose = { showDays = false },
-            onOpen = { selectedDay = it.toString() },
-            onUsage = { showUsage = true }
-        )
     } else {
+        val today = LocalDate.now()
+        val dates = (recordings.map { it.day } + dayStore.dates() + today).distinct().sortedDescending()
         Column(Modifier.fillMaxSize()) {
-            Header(onDays = { showDays = true }, onSettings = { showModels = true })
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+            Header(onSettings = { showModels = true })
+            HomeDays(
+                recordings, dates, today, homeListState,
+                onOpen = { selectedDay = it.toString() },
+                onUsage = { showUsage = true },
+                footer = { PrivacyNote() }
             ) {
                 item {
                     RecordCard(
@@ -384,27 +378,6 @@ private fun HomeScreen(
                 aiState.automaticError?.let { message ->
                     item { EditorialPanel { Text(message, color = MaterialTheme.colorScheme.error) } }
                 }
-
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 1.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Aufnahmen", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                        Text(recordings.size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-
-                if (recordings.isEmpty()) {
-                    item { EmptyState() }
-                } else {
-                    items(recordings, key = { it.file.absolutePath }) { item ->
-                        recordingCard(item)
-                    }
-                }
-
-                item { PrivacyNote() }
             }
         }
     }
@@ -514,7 +487,7 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun Header(onDays: () -> Unit, onSettings: () -> Unit) {
+private fun Header(onSettings: () -> Unit) {
     FlowRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -522,7 +495,6 @@ private fun Header(onDays: () -> Unit, onSettings: () -> Unit) {
     ) {
         Text("Sprachassistent", style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onDays) { Text("Tagesübersicht") }
             TextButton(onClick = onSettings) { Text("Einstellungen") }
         }
     }
@@ -591,7 +563,7 @@ private fun RecordCard(isRecording: Boolean, onClick: () -> Unit) {
 private fun RecordCardPreview() {
     AssistantTheme {
         Column(Modifier.padding(20.dp)) {
-            Header(onDays = {}, onSettings = {})
+            Header(onSettings = {})
             RecordCard(isRecording = false, onClick = {})
         }
     }
@@ -631,14 +603,6 @@ private fun RecordingCard(
         }
     }
 }
-
-@Composable
-private fun EmptyState() {
-    EditorialPanel {
-        Text("Noch keine Aufnahmen", style = MaterialTheme.typography.titleMedium)
-    }
-}
-
 
 @Composable
 private fun PrivacyNote() {

@@ -7,40 +7,56 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Release test updates must match the signing certificate of the distributed 0.2.3 APK.
-val updateKeystore = if (providers.gradleProperty("updateBuild").orNull == "true") {
-    val path = providers.environmentVariable("SPRACHASSISTENT_DEBUG_KEYSTORE").orNull
-        ?: error("Für ein APK-Update muss SPRACHASSISTENT_DEBUG_KEYSTORE auf den bisherigen Keystore zeigen.")
+val migrationBuild = providers.gradleProperty("migrationBuild").orNull == "true"
+val releasePassword = providers.environmentVariable("SPRACHASSISTENT_RELEASE_PASSWORD").orNull
+val releaseKeystore = providers.environmentVariable("SPRACHASSISTENT_RELEASE_KEYSTORE").orNull?.let { path ->
     val keystore = file(path)
-    check(keystore.isFile) { "Der angegebene Update-Keystore fehlt." }
+    check(keystore.isFile) { "Der angegebene Release-Keystore fehlt." }
 
-    val store = KeyStore.getInstance(keystore, "android".toCharArray())
-    val alias = "androiddebugkey"
-    check(store.isKeyEntry(alias)) { "Im Update-Keystore fehlt der private Schlüssel für $alias." }
-    val certificate = checkNotNull(store.getCertificate(alias))
+    val password = checkNotNull(releasePassword) { "SPRACHASSISTENT_RELEASE_PASSWORD fehlt." }
+    val store = KeyStore.getInstance(keystore, password.toCharArray())
+    check(store.isKeyEntry("sprachassistent")) { "Der private Release-Schlüssel fehlt." }
+    val certificate = checkNotNull(store.getCertificate("sprachassistent"))
     val digest = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
         .joinToString("") { "%02x".format(it) }
-    check(digest == "f4645c694911aa9e9d22e7f39093d77ac6c748ff6a3d5c9d6d50570be8da7991") {
-        "Der Keystore passt nicht zur verteilten 0.2.3-APK. Das Update wurde nicht gebaut."
+    check(digest == "7ca636bd460e73584b8802465d0659cc0e9852aa9d6c65f4bbe18839a3b1bc09") {
+        "Der Keystore passt nicht zur dauerhaften Release-Signatur."
     }
     keystore
-} else null
+}
 
 android {
     namespace = "de.kriz.sprachassistent"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "de.kriz.sprachassistent"
+        applicationId = "de.kriz.sprachassistent.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.2.4"
+        versionCode = 7
+        versionName = "0.2.5"
+        manifestPlaceholders["assistantLabel"] = "Sprachassistent"
     }
 
-    if (updateKeystore != null) {
-        val existingSigner = signingConfigs.getByName("debug").apply { storeFile = updateKeystore }
-        buildTypes.getByName("release").signingConfig = existingSigner
+    buildTypes.getByName("debug") {
+        if (!migrationBuild) {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["assistantLabel"] = "Sprachassistent Debug"
+        }
+    }
+
+    if (releaseKeystore != null) {
+        val releaseSigner = signingConfigs.create("stableRelease") {
+            storeFile = releaseKeystore
+            storeType = "PKCS12"
+            storePassword = releasePassword
+            keyAlias = "sprachassistent"
+            keyPassword = releasePassword
+        }
+        buildTypes.getByName("release").signingConfig = releaseSigner
+        if (migrationBuild) buildTypes.getByName("debug").signingConfig = releaseSigner
+    } else {
+        check(!migrationBuild) { "Der Migrationsbuild benötigt den Release-Keystore." }
     }
 
     buildFeatures {

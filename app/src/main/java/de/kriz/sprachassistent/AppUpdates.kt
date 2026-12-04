@@ -39,7 +39,7 @@ internal object AppUpdates {
             val version = parseVersion(tag) ?: continue
             if (version <= bestVersion) continue
             val versionName = tag.removePrefix("v")
-            val assetName = "Sprachassistent-Lokal-KI-$versionName-Android.apk"
+            val assetName = "Sprachassistent-Lokal-KI-$versionName-Android-Stable.apk"
             val download = "$GITHUB/releases/download/$tag/$assetName"
             val assets = release.optJSONArray("assets") ?: continue
             val available = (0 until assets.length()).any { assetIndex ->

@@ -12,7 +12,7 @@
     <application
         android:name=".AssistantApplication"
         android:allowBackup="false"
-        android:label="Sprachassistent"
+        android:label="${assistantLabel}"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <uses-native-library android:name="libvndksupport.so" android:required="false" />

@@ -75,7 +75,7 @@ internal fun UsageScreen(recordings: List<RecordingItem>, onBack: () -> Unit) {
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { EditorialHeading("Nutzungsstatistik", "Tagesübersicht", onBack) }
+        item { EditorialHeading("Nutzungsstatistik", "Startseite", onBack) }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(7, 30).forEach { period ->
