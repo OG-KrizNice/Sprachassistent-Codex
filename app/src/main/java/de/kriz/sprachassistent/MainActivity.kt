@@ -137,7 +137,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         openModelsFrom(intent)
         val preferences = getSharedPreferences("appearance", MODE_PRIVATE)
-        val stored = Appearance.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: Appearance.SYSTEM
+        val bundledTheme = resources.openRawResource(R.raw.default_appearance)
+            .bufferedReader().use { parseSharedTheme(it.readText()) }
+        val stored = Appearance.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: bundledTheme.mode
         setContent {
             var defaultAppearance by remember { mutableStateOf(stored) }
             val themes = rememberThemeControls()
@@ -148,13 +150,13 @@ class MainActivity : ComponentActivity() {
                 Appearance.LIGHT -> false
                 Appearance.DARK -> true
             }
-            val palette = imported?.palette(dark)
+            val palette = (imported ?: bundledTheme).palette(dark)
             LaunchedEffect(dark, palette) {
                 val transparent = android.graphics.Color.TRANSPARENT
-                val statusColor = palette?.get("statusBar")
-                val navColor = palette?.get("navigationBar")
-                val lightStatusIcons = palette?.get("onStatusBar")?.let { it.luminance() > 0.5f } ?: dark
-                val lightNavIcons = palette?.get("onNavigationBar")?.let { it.luminance() > 0.5f } ?: dark
+                val statusColor = palette["statusBar"]
+                val navColor = palette["navigationBar"]
+                val lightStatusIcons = palette["onStatusBar"]?.let { it.luminance() > 0.5f } ?: dark
+                val lightNavIcons = palette["onNavigationBar"]?.let { it.luminance() > 0.5f } ?: dark
                 enableEdgeToEdge(
                     statusBarStyle = if (lightStatusIcons) SystemBarStyle.dark(transparent)
                         else SystemBarStyle.light(transparent, statusColor?.toArgb() ?: android.graphics.Color.BLACK),
@@ -164,7 +166,7 @@ class MainActivity : ComponentActivity() {
                     } else if (dark) SystemBarStyle.dark(Graphite.toArgb())
                         else SystemBarStyle.light(Paper.toArgb(), Graphite.toArgb())
                 )
-                if (Build.VERSION.SDK_INT >= 29 && palette != null) {
+                if (Build.VERSION.SDK_INT >= 29) {
                     window.isNavigationBarContrastEnforced = false
                     @Suppress("DEPRECATION")
                     window.isStatusBarContrastEnforced = false
@@ -181,7 +183,7 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        if (palette != null) SharedSystemBars(palette, Modifier.matchParentSize())
+                        SharedSystemBars(palette, Modifier.matchParentSize())
                         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                             HomeScreen(recordingChanged, recordingErrorSignal, openModelsRequest, appearance, themes) { theme ->
                                 if (imported != null) themes.onMode(theme)
@@ -573,6 +575,8 @@ private fun HomeScreen(
 
 @Composable
 private fun Header(onSettings: () -> Unit) {
+    val buttonBackground = if (LocalSharedPalette.current?.gradient == null) Color.Transparent
+        else MaterialTheme.colorScheme.surface
     FlowRow(
         modifier = Modifier.fillMaxWidth().sharedHeader().padding(horizontal = 20.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -580,7 +584,9 @@ private fun Header(onSettings: () -> Unit) {
     ) {
         Text(tr(R.string.ui_sprachassistent), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onSettings) { Text(tr(R.string.ui_einstellungen)) }
+            TextButton(onClick = onSettings, colors = ButtonDefaults.textButtonColors(containerColor = buttonBackground)) {
+                Text(tr(R.string.ui_einstellungen))
+            }
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

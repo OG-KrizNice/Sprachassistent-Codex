@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "name": "Sprachassistent",
+  "mode": "system",
+  "palettes": {
+    "light": {
+      "background": "#f3f0ea",
+      "surface": "#fffdfa",
+      "raised": "#eeebe4",
+      "line": "#777d70",
+      "primary": "#202720",
+      "text": "#20221d",
+      "muted": "#555b51",
+      "focus": "#425743",
+      "error": "#9a2d2a",
+      "onPrimary": "#ffffff",
+      "statusBar": "#fffdfa",
+      "onStatusBar": "#20221d",
+      "navigationBar": "#fffdfa",
+      "onNavigationBar": "#20221d"
+    },
+    "dark": {
+      "background": "#131713",
+      "surface": "#1e231d",
+      "raised": "#232a22",
+      "line": "#8a9984",
+      "primary": "#cbf975",
+      "text": "#e9eee4",
+      "muted": "#bac6b5",
+      "focus": "#b8ccb4",
+      "error": "#ffb4ab",
+      "onPrimary": "#20221d",
+      "statusBar": "#1e231d",
+      "onStatusBar": "#e9eee4",
+      "navigationBar": "#1e231d",
+      "onNavigationBar": "#e9eee4"
+    }
+  },
+  "gradients": {
+    "light": {
+      "angle": 115,
+      "stops": [
+        {
+          "at": 0,
+          "color": "#fffdfa"
+        },
+        {
+          "at": 100,
+          "color": "#202720"
+        }
+      ]
+    },
+    "dark": {
+      "angle": 115,
+      "stops": [
+        {
+          "at": 0,
+          "color": "#1e231d"
+        },
+        {
+          "at": 100,
+          "color": "#cbf975"
+        }
+      ]
+    }
+  }
+}
