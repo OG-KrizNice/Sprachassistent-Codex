@@ -31,3 +31,11 @@ JDK 17 oder 21 und Android SDK 36 installieren. Das Repository in Android Studio
 
 - Updateprüfung und Versionsanzeige in den Android-Einstellungen.
 - Die Umrechnung auf 16 kHz filtert hohe Frequenzen vor dem Heruntersampeln. Dadurch entstehen weniger digitale Störanteile im Sprachsignal.
+
+## Oberflächensprache, Texteingabe und Designs
+
+- Unter **Einstellungen → Sprache** stehen Deutsch (Vorgabe), Englisch, vereinfachtes Chinesisch, Hindi, Spanisch, Arabisch, Französisch, Bengalisch, Portugiesisch, Indonesisch und zusätzlich Russisch zur Auswahl. Arabisch spiegelt die Oberfläche. Die Sprachauswahl erweitert das lokale Transkriptionsmodell nicht: Die Offline-Spracherkennung bleibt Deutsch. Technische Diagnosen sowie bestehende Einträge und KI-Inhalte werden nicht nachträglich übersetzt.
+- **Text eingeben** auf der Startseite bzw. **Text hinzufügen** in der Tagesansicht speichert getippten Text in den Tagesnotizen, auch ohne Mikrofonberechtigung. Bestehende Notizen werden ergänzt. Text kann in die lokale Tageszusammenfassung einfließen.
+- Unter **Darstellung → Design importieren** lassen sich lokale Theme-Dateien des Design-Editors auswählen oder wieder entfernen.
+- **App-Updates** kann optional beim Öffnen, höchstens einmal am Tag, nach stabilen Android-Releases bei GitHub suchen. Die Voreinstellung ist aus. Der Check installiert nichts. Ein Download startet nur nach Auswahl durch den Nutzer.
+- Zum Aktualisieren die bestehende, gleich signierte Release-App installiert lassen und die neue APK als Update öffnen.

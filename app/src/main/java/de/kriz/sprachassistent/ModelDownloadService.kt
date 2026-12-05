@@ -52,7 +52,7 @@ class ModelDownloadService : Service() {
             NotificationChannel(CHANNEL, "KI-Modelldownload", NotificationManager.IMPORTANCE_LOW)
         )
         val downloader = ModelDownloader(this)
-        mutableState.value = ModelDownloadState(active = true, message = "Download wird vorbereitet …")
+        mutableState.value = ModelDownloadState(active = true, message = tr(R.string.ui_download_wird_vorbereitet))
         ServiceCompat.startForeground(this, NOTIFICATION, notification(mutableState.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         download = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             var result = ModelDownloadState()
@@ -62,15 +62,15 @@ class ModelDownloadService : Service() {
                     mutableState.value = update
                     notifications.notify(NOTIFICATION, notification(update))
                 }
-                result = ModelDownloadState(installed = true, message = "KI-Modell ist bereit.")
+                result = ModelDownloadState(installed = true, message = tr(R.string.ui_ki_modell_ist_bereit))
                 withContext(Dispatchers.IO) {
                     runCatching { AutomaticAnalysis.resumePending(applicationContext) }
                 }
             } catch (error: CancellationException) {
-                result = ModelDownloadState(message = if (timedOut) "Android hat den Download pausiert." else "Download pausiert.")
+                result = ModelDownloadState(message = if (timedOut) "Android hat den Download pausiert." else tr(R.string.ui_download_pausiert))
                 throw error
             } catch (error: Exception) {
-                result = ModelDownloadState(message = error.message ?: "Download fehlgeschlagen.")
+                result = ModelDownloadState(message = error.message ?: tr(R.string.ui_download_fehlgeschlagen))
             } finally {
                 mutableState.value = result
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -104,8 +104,8 @@ class ModelDownloadService : Service() {
         val transfer = state.transfer
         val detail = transfer?.let { "${it.amount} · ${it.speed}" } ?: state.message
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("KI-Modell wird geladen")
+            .setSmallIcon(R.drawable.ic_voice_notification)
+            .setContentTitle(tr(R.string.ui_ki_modell_wird_geladen))
             .setContentText(detail)
             .setStyle(Notification.BigTextStyle().bigText(detail))
             .setProgress(100, ((transfer?.progress ?: 0f) * 100).roundToInt(), transfer?.progress == null)
@@ -117,7 +117,7 @@ class ModelDownloadService : Service() {
                     setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                 }
             }
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_pause), "Pausieren", pause).build())
+            .addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_pause), tr(R.string.ui_pausieren), pause).build())
             .build()
     }
 

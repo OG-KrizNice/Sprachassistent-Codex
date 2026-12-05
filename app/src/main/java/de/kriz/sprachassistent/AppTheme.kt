@@ -16,6 +16,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -77,8 +78,9 @@ private val NightColors = darkColorScheme(
     error = Color(0xFFFFB4AB)
 )
 
-internal enum class Appearance(val title: String) {
-    SYSTEM("System"), LIGHT("Hell"), DARK("Dunkel")
+internal enum class Appearance(private val label: Int) {
+    SYSTEM(R.string.ui_system), LIGHT(R.string.ui_hell), DARK(R.string.ui_dunkel);
+    val title: String get() = tr(label)
 }
 
 private val BaseTypography = Typography()
@@ -101,9 +103,36 @@ private val AppTypography = BaseTypography.copy(
 )
 
 @Composable
-internal fun AssistantTheme(dark: Boolean = false, content: @Composable () -> Unit) {
+internal fun AssistantTheme(
+    dark: Boolean = false,
+    palette: SharedPalette? = null,
+    content: @Composable () -> Unit
+) {
+    val base = if (dark) NightColors else AppColors
+    val scheme = if (palette == null) base else base.copy(
+        primary = palette["primary"] ?: base.primary,
+        onPrimary = palette["onPrimary"] ?: base.onPrimary,
+        primaryContainer = palette["raised"] ?: base.primaryContainer,
+        onPrimaryContainer = palette["text"] ?: base.onPrimaryContainer,
+        secondary = palette["focus"] ?: base.secondary,
+        onSecondary = palette["focus"]?.let(::contrastForeground) ?: base.onSecondary,
+        secondaryContainer = palette["raised"] ?: base.secondaryContainer,
+        onSecondaryContainer = palette["text"] ?: base.onSecondaryContainer,
+        background = palette["background"] ?: base.background,
+        onBackground = palette["text"] ?: base.onBackground,
+        surface = palette["surface"] ?: base.surface,
+        onSurface = palette["text"] ?: base.onSurface,
+        onSurfaceVariant = palette["muted"] ?: base.onSurfaceVariant,
+        surfaceContainerLow = palette["surface"] ?: base.surfaceContainerLow,
+        surfaceContainer = palette["raised"] ?: base.surfaceContainer,
+        surfaceContainerHigh = palette["raised"] ?: base.surfaceContainerHigh,
+        outline = palette["line"] ?: base.outline,
+        outlineVariant = palette["line"] ?: base.outlineVariant,
+        error = palette["error"] ?: base.error,
+        onError = palette["error"]?.let(::contrastForeground) ?: base.onError
+    )
     MaterialTheme(
-        colorScheme = if (dark) NightColors else AppColors,
+        colorScheme = scheme,
         typography = AppTypography,
         shapes = Shapes(
             small = RoundedCornerShape(10.dp),
@@ -111,7 +140,7 @@ internal fun AssistantTheme(dark: Boolean = false, content: @Composable () -> Un
             large = RoundedCornerShape(20.dp),
             extraLarge = RoundedCornerShape(26.dp)
         ),
-        content = content
+        content = { CompositionLocalProvider(LocalSharedPalette provides palette, content = content) }
     )
 }
 

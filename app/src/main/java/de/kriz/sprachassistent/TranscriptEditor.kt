@@ -46,7 +46,7 @@ internal fun TranscriptEditor(
                 onClose()
             }
         },
-        title = { Text("Transkript korrigieren") },
+        title = { Text(tr(R.string.ui_transkript_korrigieren)) },
         text = {
             Column(
                 Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -57,11 +57,11 @@ internal fun TranscriptEditor(
                     onValueChange = { draft = it },
                     readOnly = waiting,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Transkript") },
+                    label = { Text(tr(R.string.ui_transkript)) },
                     maxLines = 10
                 )
                 if (state.modelInstalled) {
-                    Text("Markiere bis zu 1.200 Zeichen für einen lokalen Korrekturvorschlag.")
+                    Text(tr(R.string.ui_markiere_bis_zu_1_200_zeichen_fur_einen_lokalen))
                     TextButton(
                         onClick = {
                             selectedStart = start
@@ -71,7 +71,7 @@ internal fun TranscriptEditor(
                                 draft.text.substring(end, (end + 320).coerceAtMost(draft.text.length)))
                         },
                         enabled = !waiting && end - start in 1..1200
-                    ) { Text(if (state.suggesting) "Vorschlag wird erstellt …" else "Korrektur vorschlagen") }
+                    ) { Text(if (state.suggesting) tr(R.string.ui_vorschlag_wird_erstellt) else tr(R.string.ui_korrektur_vorschlagen)) }
                 }
                 if (hasSuggestion) {
                     Text(state.suggestion)
@@ -83,22 +83,22 @@ internal fun TranscriptEditor(
                             )
                         }
                         onClear()
-                    }) { Text("Vorschlag in Entwurf übernehmen") }
-                    TextButton(onClick = onClear) { Text("Vorschlag verwerfen") }
+                    }) { Text(tr(R.string.ui_vorschlag_in_entwurf_ubernehmen)) }
+                    TextButton(onClick = onClear) { Text(tr(R.string.ui_vorschlag_verwerfen)) }
                 }
                 if (original.isNotBlank()) {
                     TextButton(onClick = { showOriginal = !showOriginal }) {
-                        Text(if (showOriginal) "Original ausblenden" else "Original anzeigen")
+                        Text(if (showOriginal) tr(R.string.ui_original_ausblenden) else tr(R.string.ui_original_anzeigen))
                     }
                     if (showOriginal) Text(original)
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(draft.text) }, enabled = !waiting && draft.text.isNotBlank()) { Text("Speichern") }
+            TextButton(onClick = { onSave(draft.text) }, enabled = !waiting && draft.text.isNotBlank()) { Text(tr(R.string.ui_speichern)) }
         },
         dismissButton = {
-            TextButton(onClick = { onClear(); onClose() }, enabled = !state.suggesting) { Text("Abbrechen") }
+            TextButton(onClick = { onClear(); onClose() }, enabled = !state.suggesting) { Text(tr(R.string.ui_abbrechen)) }
         }
     )
 }

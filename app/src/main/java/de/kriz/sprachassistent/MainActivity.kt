@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -128,38 +129,70 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         openModelsFrom(intent)
         val preferences = getSharedPreferences("appearance", MODE_PRIVATE)
         val stored = Appearance.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: Appearance.SYSTEM
         setContent {
-            var appearance by remember { mutableStateOf(stored) }
+            var defaultAppearance by remember { mutableStateOf(stored) }
+            val themes = rememberThemeControls()
+            val imported = themes.library.selected?.theme
+            val appearance = if (imported == null) defaultAppearance else themes.library.modeOverride ?: imported.mode
             val dark = when (appearance) {
                 Appearance.SYSTEM -> isSystemInDarkTheme()
                 Appearance.LIGHT -> false
                 Appearance.DARK -> true
             }
-            LaunchedEffect(dark) {
+            val palette = imported?.palette(dark)
+            LaunchedEffect(dark, palette) {
                 val transparent = android.graphics.Color.TRANSPARENT
+                val statusColor = palette?.get("statusBar")
+                val navColor = palette?.get("navigationBar")
+                val lightStatusIcons = palette?.get("onStatusBar")?.let { it.luminance() > 0.5f } ?: dark
+                val lightNavIcons = palette?.get("onNavigationBar")?.let { it.luminance() > 0.5f } ?: dark
                 enableEdgeToEdge(
-                    statusBarStyle = if (dark) SystemBarStyle.dark(transparent)
-                        else SystemBarStyle.light(transparent, android.graphics.Color.BLACK),
-                    navigationBarStyle = if (dark) SystemBarStyle.dark(Graphite.toArgb())
+                    statusBarStyle = if (lightStatusIcons) SystemBarStyle.dark(transparent)
+                        else SystemBarStyle.light(transparent, statusColor?.toArgb() ?: android.graphics.Color.BLACK),
+                    navigationBarStyle = if (navColor != null) {
+                        if (lightNavIcons) SystemBarStyle.dark(transparent)
+                        else SystemBarStyle.light(transparent, navColor.toArgb())
+                    } else if (dark) SystemBarStyle.dark(Graphite.toArgb())
                         else SystemBarStyle.light(Paper.toArgb(), Graphite.toArgb())
                 )
+                if (Build.VERSION.SDK_INT >= 29 && palette != null) {
+                    window.isNavigationBarContrastEnforced = false
+                    @Suppress("DEPRECATION")
+                    window.isStatusBarContrastEnforced = false
+                }
             }
-            AssistantTheme(dark) {
-                Surface(
+            AssistantTheme(dark, palette) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides
+                        if (AppLanguage.locale.language == "ar") androidx.compose.ui.unit.LayoutDirection.Rtl
+                        else androidx.compose.ui.unit.LayoutDirection.Ltr
+                ) {
+                    Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                        HomeScreen(recordingChanged, recordingErrorSignal, openModelsRequest, appearance) { theme ->
-                            preferences.edit().putString("theme", theme.name).apply()
-                            appearance = theme
+                    Box(Modifier.fillMaxSize()) {
+                        if (palette != null) SharedSystemBars(palette, Modifier.matchParentSize())
+                        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            HomeScreen(recordingChanged, recordingErrorSignal, openModelsRequest, appearance, themes) { theme ->
+                                if (imported != null) themes.onMode(theme)
+                                else {
+                                    preferences.edit().putString("theme", theme.name).apply()
+                                    defaultAppearance = theme
+                                }
+                            }
                         }
                     }
+                }
                 }
             }
         }
@@ -195,11 +228,14 @@ private fun HomeScreen(
     recordingErrorSignal: Int,
     openModelsRequest: Int,
     appearance: Appearance,
+    themes: ThemeControls,
     onAppearance: (Appearance) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val aiViewModel = (context.applicationContext as AssistantApplication).analysis
+    val updateCheck = remember(context.applicationContext) { AutomaticUpdateCheck(context) }
+    var startupUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
     val aiState by aiViewModel.state.collectAsStateWithLifecycle()
     var recordings by remember { mutableStateOf(emptyList<RecordingItem>()) }
     var isRecording by remember { mutableStateOf(AudioRecordingService.isRecording) }
@@ -213,6 +249,7 @@ private fun HomeScreen(
     var showUsage by rememberSaveable { mutableStateOf(false) }
     val homeListState = rememberLazyListState()
     var selectedDay by rememberSaveable { mutableStateOf<String?>(null) }
+    var manualTextDay by rememberSaveable { mutableStateOf<String?>(null) }
     var editingTranscript by remember { mutableStateOf(false) }
     var question by remember { mutableStateOf("") }
     val mediaPlayer = remember { MediaPlayer() }
@@ -234,7 +271,7 @@ private fun HomeScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) launchRecorder()
-        else errorMessage = "Bitte erlaube Benachrichtigungen, damit die laufende Aufnahme sichtbar bleibt."
+        else errorMessage = tr(R.string.ui_bitte_erlaube_benachrichtigungen_damit_die_lauf)
     }
 
     fun requestNotificationThenStart() {
@@ -251,7 +288,36 @@ private fun HomeScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) requestNotificationThenStart()
-        else errorMessage = "Ohne Mikrofonberechtigung kann die App nicht aufnehmen."
+        else errorMessage = tr(R.string.ui_ohne_mikrofonberechtigung_kann_die_app_nicht_au)
+    }
+
+    LaunchedEffect(updateCheck) {
+        try {
+            if (withContext(Dispatchers.IO) { updateCheck.claim() }) {
+                val update = AppUpdates.check()
+                if (updateCheck.enabled) startupUpdate = update
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The manual update screen displays failures on request.
+        }
+    }
+
+    startupUpdate?.let { update ->
+        AlertDialog(
+            onDismissRequest = { startupUpdate = null },
+            title = { Text(tr(R.string.ui_app_updates)) },
+            text = { Text(tr(R.string.ui_version_1_s_ist_verfugbar, update.version)) },
+            confirmButton = {
+                TextButton(onClick = { startupUpdate = null; showModels = true }) {
+                    Text(tr(R.string.ui_einstellungen_offnen))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { startupUpdate = null }) { Text(tr(R.string.ui_schliessen)) }
+            }
+        )
     }
 
     LaunchedEffect(recordingChanged, aiState.dayRevision) {
@@ -262,7 +328,7 @@ private fun HomeScreen(
     LaunchedEffect(recordingErrorSignal) {
         if (recordingErrorSignal > 0) {
             isRecording = false
-            errorMessage = "Die Aufnahme konnte nicht gestartet oder gespeichert werden. Prüfe Mikrofonberechtigung und freien Speicher."
+            errorMessage = tr(R.string.ui_die_aufnahme_konnte_nicht_gestartet_oder_gespei)
         }
     }
 
@@ -300,7 +366,7 @@ private fun HomeScreen(
                 } catch (_: Exception) {
                     playingPath = null
                     preparedPath = null
-                    errorMessage = "Diese Aufnahme konnte nicht abgespielt werden."
+                    errorMessage = tr(R.string.ui_diese_aufnahme_konnte_nicht_abgespielt_werden)
                 }
             },
             onDelete = { deleteTarget = item },
@@ -316,9 +382,21 @@ private fun HomeScreen(
         )
     }
 
+    manualTextDay?.let(LocalDate::parse)?.let { targetDay ->
+        ManualTextDialog(
+            date = targetDay,
+            onDismiss = { manualTextDay = null },
+            onSaved = { warning ->
+                manualTextDay = null
+                selectedDay = targetDay.toString()
+                if (warning != null) errorMessage = warning
+            }
+        )
+    }
+
     val date = selectedDay?.let(LocalDate::parse)
     if (showModels) {
-        ModelsScreen(aiState, appearance, onAppearance, onPrepareSpeech = aiViewModel::prepareGermanSpeech, onBack = { showModels = false })
+        ModelsScreen(aiState, appearance, onAppearance, themes, onPrepareSpeech = aiViewModel::prepareGermanSpeech, onBack = { showModels = false })
     } else if (showUsage) {
         UsageScreen(recordings, onBack = { showUsage = false })
     } else if (date != null) {
@@ -361,6 +439,13 @@ private fun HomeScreen(
                     )
                 }
 
+                item {
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { manualTextDay = today.toString() }
+                    ) { Text(tr(R.string.ui_text_eingeben)) }
+                }
+
                 if (aiState.processingPath != null || aiState.dayProcessing != null) {
                     item {
                         EditorialPanel {
@@ -385,13 +470,13 @@ private fun HomeScreen(
     if (deleteTarget != null) {
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Aufnahme löschen?") },
-            text = { Text("Die Audiodatei wird dauerhaft von diesem Gerät entfernt.") },
+            title = { Text(tr(R.string.ui_aufnahme_loschen)) },
+            text = { Text(tr(R.string.ui_die_audiodatei_wird_dauerhaft_von_diesem_gerat_)) },
             confirmButton = {
                 TextButton(onClick = {
                     val target = deleteTarget?.file
                     if (target != null && target.delete()) AnalysisStore.delete(target)
-                    else if (target?.isFile == true) errorMessage = "Die Aufnahme konnte nicht gelöscht werden."
+                    else if (target?.isFile == true) errorMessage = tr(R.string.ui_die_aufnahme_konnte_nicht_geloscht_werden)
                     if (preparedPath == target?.absolutePath) {
                         runCatching { mediaPlayer.reset() }
                         preparedPath = null
@@ -399,9 +484,9 @@ private fun HomeScreen(
                     }
                     deleteTarget = null
                     scope.launch { refresh() }
-                }) { Text("Löschen", color = MaterialTheme.colorScheme.error) }
+                }) { Text(tr(R.string.ui_loschen), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Abbrechen") } }
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(tr(R.string.ui_abbrechen)) } }
         )
     }
 
@@ -424,19 +509,19 @@ private fun HomeScreen(
             )
         } else AlertDialog(
             onDismissRequest = { analysisTarget = null },
-            title = { Text("Gesprächsauswertung") },
+            title = { Text(tr(R.string.ui_gesprachsauswertung)) },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth().height(440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Zusammenfassung", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(tr(R.string.ui_zusammenfassung), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     Text(
-                        aiState.summary.ifBlank { "Die Transkription ist gespeichert. Eine Zusammenfassung konnte noch nicht erstellt werden." },
+                        aiState.summary.ifBlank { tr(R.string.ui_die_transkription_ist_gespeichert_eine_zusammen) },
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 14.sp
                     )
-                    Text("Deutsches Transkript", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(tr(R.string.ui_deutsches_transkript), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     androidx.compose.foundation.text.selection.SelectionContainer {
                         Text(aiState.transcript, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     }
@@ -444,10 +529,10 @@ private fun HomeScreen(
                         TextButton(onClick = {
                             aiViewModel.clearSuggestion()
                             editingTranscript = true
-                        }, enabled = !busy && aiState.transcript.isNotBlank()) { Text("Transkript korrigieren") }
+                        }, enabled = !busy && aiState.transcript.isNotBlank()) { Text(tr(R.string.ui_transkript_korrigieren)) }
                         if (aiState.summary.isBlank() && aiState.modelInstalled) {
                             TextButton(onClick = { aiViewModel.analyze(dialogTarget.file) }, enabled = !busy) {
-                                Text("Zusammenfassung erstellen")
+                                Text(tr(R.string.ui_zusammenfassung_erstellen))
                             }
                         }
                     }
@@ -455,13 +540,13 @@ private fun HomeScreen(
                         value = question,
                         onValueChange = { question = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Frage zu diesem Gespräch") },
+                        label = { Text(tr(R.string.ui_frage_zu_diesem_gesprach)) },
                         minLines = 2
                     )
                     if (aiState.answering) {
-                        Text("Die lokale KI formuliert eine Antwort …", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                        Text(tr(R.string.ui_die_lokale_ki_formuliert_eine_antwort), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     } else if (aiState.questionAnswer.isNotBlank()) {
-                        Text("Antwort", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(tr(R.string.ui_antwort), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Text(aiState.questionAnswer, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                     }
                 }
@@ -470,16 +555,16 @@ private fun HomeScreen(
                 TextButton(
                     onClick = { aiViewModel.askQuestion(dialogTarget.file, question) },
                     enabled = aiState.modelInstalled && question.isNotBlank() && !busy
-                ) { Text("Fragen") }
+                ) { Text(tr(R.string.ui_fragen)) }
             },
-            dismissButton = { TextButton(onClick = { analysisTarget = null }) { Text("Schließen") } }
+            dismissButton = { TextButton(onClick = { analysisTarget = null }) { Text(tr(R.string.ui_schliessen)) } }
         )
     }
 
     if (errorMessage != null) {
         AlertDialog(
             onDismissRequest = { errorMessage = null; aiViewModel.clearError() },
-            title = { Text("Hinweis") },
+            title = { Text(tr(R.string.ui_hinweis)) },
             text = { Text(errorMessage.orEmpty()) },
             confirmButton = { TextButton(onClick = { errorMessage = null; aiViewModel.clearError() }) { Text("OK") } }
         )
@@ -489,13 +574,13 @@ private fun HomeScreen(
 @Composable
 private fun Header(onSettings: () -> Unit) {
     FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp),
+        modifier = Modifier.fillMaxWidth().sharedHeader().padding(horizontal = 20.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Sprachassistent", style = MaterialTheme.typography.titleMedium)
+        Text(tr(R.string.ui_sprachassistent), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onSettings) { Text("Einstellungen") }
+            TextButton(onClick = onSettings) { Text(tr(R.string.ui_einstellungen)) }
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -505,22 +590,30 @@ private val SignalBars = listOf(5, 10, 7, 18, 30, 21, 43, 61, 43, 28, 54, 72, 50
 
 @Composable
 private fun RecordCard(isRecording: Boolean, onClick: () -> Unit) {
-    val signal = if (isRecording) Color(0xFFFFACA3) else Accent
+    val palette = LocalSharedPalette.current
+    val signal = if (isRecording) palette?.get("error") ?: Color(0xFFFFACA3) else palette?.get("primary") ?: Accent
+    val signalText = if (palette == null) Ink else if (isRecording) contrastForeground(signal)
+        else palette["onPrimary"] ?: contrastForeground(signal)
+    val cardText = palette?.get("text") ?: Color.White
+    val cardBrush = Brush.linearGradient(listOf(
+        palette?.get("surface") ?: Color(0xFF191D19),
+        palette?.get("raised") ?: Color(0xFF353D2D)
+    ))
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
-        color = Graphite,
-        contentColor = Color.White,
+        color = palette?.get("surface") ?: Graphite,
+        contentColor = cardText,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            Modifier.background(Brush.linearGradient(listOf(Color(0xFF191D19), Color(0xFF353D2D))))
+            Modifier.background(cardBrush)
                 .padding(start = 22.dp, top = 22.dp, end = 22.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                if (isRecording) "Aufnahme läuft" else "Sprachaufnahme",
+                if (isRecording) tr(R.string.ui_aufnahme_lauft) else tr(R.string.ui_sprachaufnahme),
                 style = MaterialTheme.typography.headlineLarge,
-                color = Color.White,
+                color = cardText,
                 modifier = Modifier.semantics { heading() }
             )
             DrawingCanvas(Modifier.fillMaxWidth().height(64.dp)) {
@@ -541,16 +634,16 @@ private fun RecordCard(isRecording: Boolean, onClick: () -> Unit) {
                 onClick = onClick,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.small,
-                colors = ButtonDefaults.buttonColors(containerColor = signal, contentColor = Ink),
+                colors = ButtonDefaults.buttonColors(containerColor = signal, contentColor = signalText),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
                         Modifier.size(10.dp)
                             .clip(if (isRecording) RoundedCornerShape(2.dp) else CircleShape)
-                            .background(Ink)
+                            .background(signalText)
                     )
-                    Text(if (isRecording) "Aufnahme beenden" else "Aufnahme starten")
+                    Text(if (isRecording) tr(R.string.ui_aufnahme_beenden) else tr(R.string.ui_aufnahme_starten))
                 }
             }
         }
@@ -585,20 +678,20 @@ private fun RecordingCard(
         Text("${item.duration}  ·  ${item.size}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onPlay, shape = MaterialTheme.shapes.small) {
-                Text(if (isPlaying) "Pause" else "Anhören")
+                Text(if (isPlaying) tr(R.string.ui_pause) else tr(R.string.ui_anhoren))
             }
             TextButton(
                 onClick = if (item.analysis != null) onShowAnalysis else onAnalyze,
                 enabled = !busy
             ) {
                 Text(when {
-                    item.analysis != null -> "Auswertung ansehen"
-                    isProcessing -> "Wird ausgewertet …"
-                    else -> "Deutsch transkribieren"
+                    item.analysis != null -> tr(R.string.ui_auswertung_ansehen)
+                    isProcessing -> tr(R.string.ui_wird_ausgewertet)
+                    else -> tr(R.string.ui_deutsch_transkribieren)
                 })
             }
             TextButton(onClick = onDelete, enabled = !busy, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text("Löschen")
+                Text(tr(R.string.ui_loschen))
             }
         }
     }
@@ -607,7 +700,7 @@ private fun RecordingCard(
 @Composable
 private fun PrivacyNote() {
     Text(
-        "Deine Aufnahmen bleiben zunächst auf diesem Gerät. Bei Gesprächen mit anderen Personen bitte vorher um Zustimmung.",
+        tr(R.string.ui_deine_aufnahmen_bleiben_zunachst_auf_diesem_ger),
         modifier = Modifier.padding(top = 2.dp, start = 2.dp, end = 2.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontSize = 12.sp,

@@ -64,8 +64,8 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-internal val dayDateFormat: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMANY)
+internal val dayDateFormat: DateTimeFormatter
+    get() = DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL).withLocale(AppLanguage.locale)
 
 @Composable
 internal fun HomeDays(
@@ -93,11 +93,11 @@ internal fun HomeDays(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         content()
-        item { Text("Aufnahmen nach Tag", style = MaterialTheme.typography.titleLarge) }
+        item { Text(tr(R.string.ui_aufnahmen_nach_tag), style = MaterialTheme.typography.titleLarge) }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { showCalendar = true }) { Text("Datum wählen") }
-                OutlinedButton(onClick = onUsage) { Text("Nutzungsstatistik") }
+                Button(onClick = { showCalendar = true }) { Text(tr(R.string.ui_datum_wahlen)) }
+                OutlinedButton(onClick = onUsage) { Text(tr(R.string.ui_nutzungsstatistik)) }
             }
         }
         items(dates, key = LocalDate::toString) { date ->
@@ -114,11 +114,11 @@ internal fun HomeDays(
                 Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            if (date == today) "Heute · ${date.format(dayDateFormat)}" else date.format(dayDateFormat),
+                            if (date == today) tr(R.string.ui_heute_1_s, date.format(dayDateFormat)) else date.format(dayDateFormat),
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            if (count == 1) "1 Aufnahme" else "$count Aufnahmen",
+                            tr(R.string.ui__1_s_aufnahmen, count),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -156,9 +156,9 @@ private fun DayCalendar(earliestYear: Int?, onDismiss: () -> Unit, onOpen: (Loca
                         onOpen(Instant.ofEpochMilli(utcMillis).atOffset(ZoneOffset.UTC).toLocalDate())
                     }
                 }
-            ) { Text("Tag öffnen") }
+            ) { Text(tr(R.string.ui_tag_offnen)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.ui_abbrechen)) } }
     ) {
         DatePicker(state)
     }
@@ -186,6 +186,7 @@ internal fun DayScreen(
     var content by remember { mutableStateOf<DayContent?>(null) }
     var reload by remember { mutableStateOf(0) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
+    var manualTextOpen by rememberSaveable { mutableStateOf(false) }
     var shareOpen by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf<DayAttachment?>(null) }
     var working by remember { mutableStateOf(false) }
@@ -200,7 +201,7 @@ internal fun DayScreen(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                onError(error.message ?: "Der Vorgang konnte nicht abgeschlossen werden.")
+                onError(error.message ?: tr(R.string.ui_der_vorgang_konnte_nicht_abgeschlossen_werden))
             } finally {
                 working = false
             }
@@ -218,7 +219,7 @@ internal fun DayScreen(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            onError(error.message ?: "Der Tag konnte nicht geladen werden.")
+            onError(error.message ?: tr(R.string.ui_der_tag_konnte_nicht_geladen_werden))
         }
     }
 
@@ -228,7 +229,7 @@ internal fun DayScreen(
                 uris.count { uri -> runCatching { store.importAttachment(date, uri) }.isFailure }
             }
             reload++
-            if (errors > 0) onError("$errors Datei(en) konnten nicht hinzugefügt werden.")
+            if (errors > 0) onError(tr(R.string.ui__1_s_datei_en_konnten_nicht_hinzugefugt_werden, errors))
         }
     }
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
@@ -237,7 +238,7 @@ internal fun DayScreen(
         if (uri != null && file != null) runWork {
             withContext(Dispatchers.IO) {
                 val output = context.contentResolver.openOutputStream(uri, "wt")
-                    ?: throw IOException("PDF konnte nicht gespeichert werden.")
+                    ?: throw IOException(tr(R.string.ui_pdf_konnte_nicht_gespeichert_werden))
                 output.use { target -> file.inputStream().use { it.copyTo(target) } }
             }
         }
@@ -262,15 +263,15 @@ internal fun DayScreen(
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { EditorialHeading(date.format(dayDateFormat), "Alle Tage", onClose) }
+        item { EditorialHeading(date.format(dayDateFormat), tr(R.string.ui_alle_tage), onClose) }
         if (data == null) {
-            item { Text("Tag wird geladen …") }
+            item { Text(tr(R.string.ui_tag_wird_geladen)) }
         } else {
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { shareOpen = true }, enabled = !working && !aiBusy) { Text("Tag teilen") }
+                    OutlinedButton(onClick = { shareOpen = true }, enabled = !working && !aiBusy) { Text(tr(R.string.ui_tag_teilen)) }
                     OutlinedButton(onClick = { shareFile(DayShare.PDF, save = true) }, enabled = !working && !aiBusy) {
-                        Text("PDF speichern")
+                        Text(tr(R.string.ui_pdf_speichern))
                     }
                     if (recordings.isNotEmpty()) {
                         TextButton(onClick = {
@@ -278,28 +279,28 @@ internal fun DayScreen(
                                 val audioHeading = listState.layoutInfo.totalItemsCount - recordings.size - 1
                                 if (audioHeading >= 0) listState.animateScrollToItem(audioHeading)
                             }
-                        }) { Text("Zu den Aufnahmen") }
+                        }) { Text(tr(R.string.ui_zu_den_aufnahmen)) }
                     }
                 }
             }
             item {
                 EditorialPanel {
-                    Text("Zusammenfassung", style = MaterialTheme.typography.titleLarge)
+                    Text(tr(R.string.ui_zusammenfassung), style = MaterialTheme.typography.titleLarge)
                     if (data.note.summary.isNotBlank()) {
                         if (data.note.summarySource != data.sourceHash) {
                             Text(
-                                "Aufnahmen oder Notizen haben sich geändert. Aktualisiere die Zusammenfassung.",
+                                tr(R.string.ui_aufnahmen_oder_notizen_haben_sich_geandert_aktu),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         SelectionContainer { Text(data.note.summary) }
                     } else {
-                        Text("Für diesen Tag wurde noch keine Zusammenfassung erstellt.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr(R.string.ui_fur_diesen_tag_wurde_noch_keine_zusammenfassung), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (data.missing > 0) Text("${data.missing} Aufnahme(n) ohne Transkript", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (data.missing > 0) Text(tr(R.string.ui__1_s_aufnahme_n_ohne_transkript, data.missing), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (!aiState.modelInstalled) {
-                        Text("Für die Zusammenfassung wird das lokale KI-Modell benötigt.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = onSettings) { Text("Einstellungen öffnen") }
+                        Text(tr(R.string.ui_fur_die_zusammenfassung_wird_das_lokale_ki_mode), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = onSettings) { Text(tr(R.string.ui_einstellungen_offnen)) }
                     }
                     if (aiState.dayProcessing == date) Text(aiState.dayStatus)
                     Button(
@@ -307,23 +308,26 @@ internal fun DayScreen(
                         shape = MaterialTheme.shapes.small,
                         enabled = aiState.modelInstalled && !aiBusy && !working &&
                             (files.isNotEmpty() || data.hasSource)
-                    ) { Text(if (data.note.summary.isBlank()) "Tag zusammenfassen" else "Zusammenfassung aktualisieren") }
+                    ) { Text(if (data.note.summary.isBlank()) tr(R.string.ui_tag_zusammenfassen) else tr(R.string.ui_zusammenfassung_aktualisieren)) }
                 }
             }
             item {
                 EditorialPanel {
-                    Text("Eigene Notizen", style = MaterialTheme.typography.titleLarge)
+                    Text(tr(R.string.ui_eigene_notizen), style = MaterialTheme.typography.titleLarge)
                     if (data.note.formattedNote.isNotBlank()) FormattedDayNote(data.note.richText)
-                    OutlinedButton(onClick = { editorOpen = true }, enabled = !working) {
-                        Text(if (data.note.richText.isBlank()) "Notiz schreiben" else "Notiz bearbeiten")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { manualTextOpen = true }, enabled = !working) { Text(tr(R.string.ui_text_hinzufugen)) }
+                        if (data.note.richText.isNotBlank()) {
+                            TextButton(onClick = { editorOpen = true }, enabled = !working) { Text(tr(R.string.ui_notiz_bearbeiten)) }
+                        }
                     }
                 }
             }
             item {
                 EditorialPanel {
-                    Text("Anhänge", style = MaterialTheme.typography.titleLarge)
+                    Text(tr(R.string.ui_anhange), style = MaterialTheme.typography.titleLarge)
                     OutlinedButton(onClick = { importFiles.launch(arrayOf("*/*")) }, enabled = !working) {
-                        Text("Bilder oder Dateien anhängen")
+                        Text(tr(R.string.ui_bilder_oder_dateien_anhangen))
                     }
                 }
             }
@@ -334,17 +338,25 @@ internal fun DayScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {
                             runCatching { openAttachment(context, attachment) }
-                                .onFailure { onError("Für diese Datei ist keine passende App verfügbar.") }
-                        }) { Text("Öffnen") }
-                        TextButton(onClick = { removing = attachment }, enabled = !working) { Text("Entfernen") }
+                                .onFailure { onError(tr(R.string.ui_fur_diese_datei_ist_keine_passende_app_verfugba)) }
+                        }) { Text(tr(R.string.ui_offnen)) }
+                        TextButton(onClick = { removing = attachment }, enabled = !working) { Text(tr(R.string.ui_entfernen)) }
                     }
                 }
             }
             item {
-                Text("Aufnahmen", style = MaterialTheme.typography.titleLarge)
-                if (recordings.isEmpty()) Text("Für diesen Tag gibt es keine Aufnahmen.")
+                Text(tr(R.string.ui_aufnahmen), style = MaterialTheme.typography.titleLarge)
+                if (recordings.isEmpty()) Text(tr(R.string.ui_fur_diesen_tag_gibt_es_keine_aufnahmen))
             }
             items(recordings, key = { it.file.absolutePath }) { recordingCard(it) }
+        }
+    }
+
+    if (manualTextOpen) {
+        ManualTextDialog(date, onDismiss = { manualTextOpen = false }) { warning ->
+            manualTextOpen = false
+            reload++
+            if (warning != null) onError(warning)
         }
     }
 
@@ -360,7 +372,7 @@ internal fun DayScreen(
     removing?.let { attachment ->
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text("Anhang entfernen?") },
+            title = { Text(tr(R.string.ui_anhang_entfernen)) },
             text = { Text(attachment.name) },
             confirmButton = {
                 TextButton(onClick = {
@@ -369,16 +381,16 @@ internal fun DayScreen(
                         withContext(Dispatchers.IO) { store.deleteAttachment(attachment) }
                         reload++
                     }
-                }) { Text("Entfernen") }
+                }) { Text(tr(R.string.ui_entfernen)) }
             },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Abbrechen") } }
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(tr(R.string.ui_abbrechen)) } }
         )
     }
 
     if (shareOpen && data != null) {
         AlertDialog(
             onDismissRequest = { shareOpen = false },
-            title = { Text("Tag teilen") },
+            title = { Text(tr(R.string.ui_tag_teilen)) },
             text = {
                 Column {
                     TextButton(onClick = {
@@ -392,7 +404,7 @@ internal fun DayScreen(
                                 shareDay(context, export.title, file = file, mime = DayShare.TXT.mime)
                             }
                         }
-                    }) { Text("Text über Android teilen") }
+                    }) { Text(tr(R.string.ui_text_uber_android_teilen)) }
                     TextButton(onClick = {
                         shareOpen = false
                         runWork {
@@ -400,19 +412,19 @@ internal fun DayScreen(
                                 DayExport(date, store.load(date), files, store.attachments(date)).text
                             }
                             if (text.length > 60_000) {
-                                onError("Der Text ist zu lang für die Zwischenablage. Teile ihn als Datei.")
+                                onError(tr(R.string.ui_der_text_ist_zu_lang_fur_die_zwischenablage_tei))
                             } else {
                                 context.getSystemService(ClipboardManager::class.java)
-                                    ?.setPrimaryClip(ClipData.newPlainText("Tagesübersicht", text))
+                                    ?.setPrimaryClip(ClipData.newPlainText(tr(R.string.ui_tagesubersicht), text))
                             }
                         }
-                    }) { Text("Text für andere KIs kopieren") }
-                    TextButton(onClick = { shareFile(DayShare.TXT) }) { Text("Textdatei teilen") }
-                    TextButton(onClick = { shareFile(DayShare.PDF) }) { Text("PDF teilen") }
-                    TextButton(onClick = { shareFile(DayShare.ZIP) }) { Text("ZIP mit Audio und Anhängen teilen") }
+                    }) { Text(tr(R.string.ui_text_fur_andere_kis_kopieren)) }
+                    TextButton(onClick = { shareFile(DayShare.TXT) }) { Text(tr(R.string.ui_textdatei_teilen)) }
+                    TextButton(onClick = { shareFile(DayShare.PDF) }) { Text(tr(R.string.ui_pdf_teilen)) }
+                    TextButton(onClick = { shareFile(DayShare.ZIP) }) { Text(tr(R.string.ui_zip_mit_audio_und_anhangen_teilen)) }
                 }
             },
-            confirmButton = { TextButton(onClick = { shareOpen = false }) { Text("Schließen") } }
+            confirmButton = { TextButton(onClick = { shareOpen = false }) { Text(tr(R.string.ui_schliessen)) } }
         )
     }
 }
@@ -432,5 +444,5 @@ private fun AttachmentPreview(attachment: DayAttachment) {
             }.getOrNull()
         }
     }
-    bitmap?.let { Image(it, contentDescription = "Vorschau", Modifier.fillMaxWidth().heightIn(max = 180.dp)) }
+    bitmap?.let { Image(it, contentDescription = tr(R.string.ui_vorschau), Modifier.fillMaxWidth().heightIn(max = 180.dp)) }
 }

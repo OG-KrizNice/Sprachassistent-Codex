@@ -105,7 +105,7 @@ class AudioRecordingService : Service() {
                 currentFile?.let { output ->
                     val savedFile = File(output.parentFile, output.name.removeSuffix(".part"))
                     if (!output.renameTo(savedFile)) {
-                        throw IllegalStateException("Aufnahme konnte nicht gespeichert werden.")
+                        throw IllegalStateException(tr(R.string.ui_aufnahme_konnte_nicht_gespeichert_werden))
                     }
                     runCatching { AutomaticAnalysis.recordingSaved(this, savedFile) }
                         .onFailure { sendBroadcast(Intent(ACTION_AUTOMATION_ERROR).setPackage(packageName)) }
@@ -134,9 +134,9 @@ class AudioRecordingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Sprachassistent nimmt auf")
-            .setContentText("Tippe auf Beenden, um die Aufnahme zu speichern.")
+            .setSmallIcon(R.drawable.ic_voice_notification)
+            .setContentTitle(tr(R.string.ui_sprachassistent_nimmt_auf))
+            .setContentText(tr(R.string.ui_tippe_auf_beenden_um_die_aufnahme_zu_speichern))
             .setOngoing(true)
             .addAction(
                 Notification.Action.Builder(

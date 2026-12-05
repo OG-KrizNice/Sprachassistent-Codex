@@ -110,7 +110,7 @@ class LocalAiViewModel(application: Application) : AndroidViewModel(application)
                         it.copy(transcript = analysis.transcript, completedPath = audioFile.absolutePath)
                     }
                     if (downloader.isInstalled) {
-                        mutableState.update { it.copy(processingStatus = "Lokale Zusammenfassung wird erstellt …") }
+                        mutableState.update { it.copy(processingStatus = tr(R.string.ui_lokale_zusammenfassung_wird_erstellt)) }
                         val summary = summarize(analysis.transcript)
                         withContext(Dispatchers.IO) { AnalysisStore.save(audioFile, analysis.copy(summary = summary)) }
                         mutableState.update { it.copy(summary = summary) }
@@ -151,10 +151,6 @@ class LocalAiViewModel(application: Application) : AndroidViewModel(application)
             onStart()
             val (revision, files) = withContext(Dispatchers.IO) {
                 AutomaticAnalysis.pendingRevision(app, date) to currentFiles()
-            }
-            if (files.isEmpty()) {
-                withContext(Dispatchers.IO) { AutomaticAnalysis.completed(app, date, revision) }
-                return@withLock
             }
             val ordered = files.sortedBy { it.name != recording }
             var failed = 0
@@ -221,7 +217,7 @@ class LocalAiViewModel(application: Application) : AndroidViewModel(application)
 
     private suspend fun ensureGermanSpeech(onStatus: (String) -> Unit): File = speechInstallLock.withLock {
         if (speechModel.isInstalled) return@withLock speechModel.modelDirectory
-        mutableState.update { it.copy(speechInstalling = true, speechStatus = "Deutsches Sprachmodell wird geladen …") }
+        mutableState.update { it.copy(speechInstalling = true, speechStatus = tr(R.string.ui_deutsches_sprachmodell_wird_geladen)) }
         try {
             var lastReported = -1L
             val installed = speechModel.ensureInstalled { downloaded, total ->
@@ -229,8 +225,8 @@ class LocalAiViewModel(application: Application) : AndroidViewModel(application)
                 if (bucket != lastReported) {
                     lastReported = bucket
                     val status = if (total > 0) {
-                        "Deutsches Sprachmodell · ${formatMegabytes(downloaded)} von ${formatMegabytes(total)}"
-                    } else "Deutsches Sprachmodell · ${formatMegabytes(downloaded)} geladen"
+                        tr(R.string.ui_deutsches_sprachmodell_1_s_von_2_s, formatMegabytes(downloaded), formatMegabytes(total))
+                    } else tr(R.string.ui_deutsches_sprachmodell_1_s_geladen, formatMegabytes(downloaded))
                     mutableState.update { it.copy(speechStatus = status) }
                     onStatus(status)
                 }
@@ -250,7 +246,7 @@ class LocalAiViewModel(application: Application) : AndroidViewModel(application)
             AnalysisStore.save(audioFile, saved.copy(transcript = text.trim(), summary = ""))
             mutableState.update { it.copy(transcript = text.trim(), summary = "", questionAnswer = "", dayRevision = it.dayRevision + 1) }
         } catch (error: Exception) {
-            mutableState.update { it.copy(error = error.message ?: "Transkript konnte nicht gespeichert werden.") }
+            mutableState.update { it.copy(error = error.message ?: tr(R.string.ui_transkript_konnte_nicht_gespeichert_werden)) }
         }
     }
 
@@ -280,7 +276,7 @@ class LocalAiViewModel(application: Application) : AndroidViewModel(application)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                mutableState.update { it.copy(error = error.message ?: "Korrekturvorschlag fehlgeschlagen.") }
+                mutableState.update { it.copy(error = error.message ?: tr(R.string.ui_korrekturvorschlag_fehlgeschlagen)) }
             } finally {
                 mutableState.update { it.copy(suggesting = false) }
             }
@@ -306,7 +302,7 @@ class LocalAiViewModel(application: Application) : AndroidViewModel(application)
                         }
                     }
                     val source = withContext(Dispatchers.IO) { daySource(recordings, dayStore.load(date)) }
-                    if (source.isBlank()) throw IOException("Kein Text für die Tageszusammenfassung verfügbar.")
+                    if (source.isBlank()) throw IOException(tr(R.string.ui_kein_text_fur_die_tageszusammenfassung_verfugba))
                     mutableState.update { it.copy(dayStatus = "Lokale Tageszusammenfassung wird erstellt …") }
                     val summary = summarize(source, day = true)
                     if (summary.isBlank()) throw IOException("Die lokale KI hat keine Tageszusammenfassung geliefert.")
@@ -319,7 +315,7 @@ class LocalAiViewModel(application: Application) : AndroidViewModel(application)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
-                    mutableState.update { it.copy(error = error.message ?: "Tageszusammenfassung fehlgeschlagen.") }
+                    mutableState.update { it.copy(error = error.message ?: tr(R.string.ui_tageszusammenfassung_fehlgeschlagen)) }
                 } finally {
                     mutableState.update { it.copy(dayProcessing = null, dayStatus = "", dayRevision = it.dayRevision + 1) }
                 }
@@ -355,7 +351,7 @@ class LocalAiViewModel(application: Application) : AndroidViewModel(application)
             } catch (error: Exception) {
                 mutableState.value = mutableState.value.copy(
                     answering = false,
-                    error = error.message ?: "Die lokale Antwort konnte nicht erstellt werden."
+                    error = error.message ?: tr(R.string.ui_die_lokale_antwort_konnte_nicht_erstellt_werden)
                 )
             }
         }

@@ -43,6 +43,7 @@ internal fun ModelsScreen(
     ai: LocalAiState,
     appearance: Appearance,
     onAppearance: (Appearance) -> Unit,
+    themes: ThemeControls,
     onPrepareSpeech: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -66,9 +67,9 @@ internal fun ModelsScreen(
             ModelDownloadService.start(context)
             message = ""
         } catch (_: IllegalStateException) {
-            message = "Download konnte nicht gestartet werden. Bitte versuche es erneut."
+            message = tr(R.string.ui_download_konnte_nicht_gestartet_werden_bitte_ve)
         } catch (_: SecurityException) {
-            message = "Android hat den Start des Downloads abgelehnt."
+            message = tr(R.string.ui_android_hat_den_start_des_downloads_abgelehnt)
         } finally {
             launching = false
         }
@@ -84,34 +85,37 @@ internal fun ModelsScreen(
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item { EditorialHeading("Einstellungen", "Zurück", onBack) }
+        item { EditorialHeading(tr(R.string.ui_einstellungen), tr(R.string.ui_zuruck), onBack) }
         item {
             EditorialPanel {
-                Text("Darstellung", style = MaterialTheme.typography.titleLarge)
+                Text(tr(R.string.ui_darstellung), style = MaterialTheme.typography.titleLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Appearance.entries.forEach { option ->
                         FilterChip(
                             selected = appearance == option,
                             onClick = { onAppearance(option) },
+                            enabled = !themes.busy,
                             label = { Text(option.title) }
                         )
                     }
                 }
+                ImportedThemeSettings(themes)
             }
         }
+        item { LanguageSettings() }
         item { UpdateSettings() }
         item {
             EditorialPanel {
-                Text("Deutsche Spracherkennung", style = MaterialTheme.typography.titleLarge)
-                Text("Erstellt deutsche Transkripte direkt auf diesem Gerät.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr(R.string.ui_deutsche_spracherkennung), style = MaterialTheme.typography.titleLarge)
+                Text(tr(R.string.ui_erstellt_deutsche_transkripte_direkt_auf_diesem), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when {
-                    ai.speechInstalled -> Text("Deutsch ist offline verfügbar.")
+                    ai.speechInstalled -> Text(tr(R.string.ui_deutsch_ist_offline_verfugbar))
                     ai.speechInstalling -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         Text(ai.speechStatus, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     else -> {
-                        Button(onClick = onPrepareSpeech) { Text("Deutsch herunterladen · ca. 45 MB") }
+                        Button(onClick = onPrepareSpeech) { Text(tr(R.string.ui_deutsch_herunterladen_ca_45_mb)) }
                         if (ai.speechStatus.isNotBlank()) Text(ai.speechStatus, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -119,8 +123,8 @@ internal fun ModelsScreen(
         }
         item {
             EditorialPanel {
-                Text("Lokales KI-Modell", style = MaterialTheme.typography.titleLarge)
-                Text("Für Zusammenfassungen, Fragen und Korrekturvorschläge.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr(R.string.ui_lokales_ki_modell), style = MaterialTheme.typography.titleLarge)
+                Text(tr(R.string.ui_fur_zusammenfassungen_fragen_und_korrekturvorsc), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when {
                     download.active -> {
                         val transfer = download.transfer
@@ -131,23 +135,23 @@ internal fun ModelsScreen(
                             val percentage = progress?.let { value -> " · ${(value * 100).roundToInt()} %" }.orEmpty()
                             "${it.amount}$percentage · ${it.speed}"
                         } ?: download.message)
-                        OutlinedButton(onClick = { ModelDownloadService.pause(context) }) { Text("Pausieren") }
+                        OutlinedButton(onClick = { ModelDownloadService.pause(context) }) { Text(tr(R.string.ui_pausieren)) }
                     }
-                    ai.modelInstalled || download.installed -> Text("Modell ist offline verfügbar.")
+                    ai.modelInstalled || download.installed -> Text(tr(R.string.ui_modell_ist_offline_verfugbar))
                     else -> {
                         Button(onClick = { confirm = true }, enabled = !launching) {
-                            Text(if (partialBytes > 0) "Download fortsetzen" else "KI-Modell herunterladen · ${ModelDownloader.MODEL_SIZE_LABEL}")
+                            Text(if (partialBytes > 0) tr(R.string.ui_download_fortsetzen) else tr(R.string.ui_ki_modell_herunterladen_1_s, ModelDownloader.MODEL_SIZE_LABEL))
                         }
                         if (download.message.isNotBlank()) Text(download.message, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
                     }
                 }
                 if (!notificationsEnabled && !ai.modelInstalled) {
-                    Text("Für die Anzeige in der Android-Statusleiste sind App-Benachrichtigungen erforderlich.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr(R.string.ui_fur_die_anzeige_in_der_android_statusleiste_sin), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onClick = {
                         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                    }) { Text("Benachrichtigungen öffnen") }
+                    }) { Text(tr(R.string.ui_benachrichtigungen_offnen)) }
                 }
             }
         }
@@ -156,8 +160,8 @@ internal fun ModelsScreen(
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Lokales KI-Modell laden?") },
-            text = { Text("Das Modell ist etwa ${ModelDownloader.MODEL_SIZE_LABEL} groß. Der Download kann pausiert und später fortgesetzt werden.") },
+            title = { Text(tr(R.string.ui_lokales_ki_modell_laden)) },
+            text = { Text(tr(R.string.ui_das_modell_ist_etwa_1_s_gross_der_download_kann, ModelDownloader.MODEL_SIZE_LABEL)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false
@@ -167,9 +171,9 @@ internal fun ModelsScreen(
                         ) != PackageManager.PERMISSION_GRANTED) {
                         requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else start()
-                }) { Text("Download starten") }
+                }) { Text(tr(R.string.ui_download_starten)) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Abbrechen") } }
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr(R.string.ui_abbrechen)) } }
         )
     }
 }

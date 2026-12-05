@@ -75,34 +75,34 @@ internal fun UsageScreen(recordings: List<RecordingItem>, onBack: () -> Unit) {
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { EditorialHeading("Nutzungsstatistik", "Startseite", onBack) }
+        item { EditorialHeading(tr(R.string.ui_nutzungsstatistik), tr(R.string.ui_startseite), onBack) }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(7, 30).forEach { period ->
-                    FilterChip(selected = days == period, onClick = { days = period }, label = { Text("$period Tage") })
+                    FilterChip(selected = days == period, onClick = { days = period }, label = { Text(tr(R.string.ui__1_s_tage, period)) })
                 }
             }
         }
         item {
             EditorialPanel {
-                Text("Im gewählten Zeitraum", style = MaterialTheme.typography.titleLarge)
+                Text(tr(R.string.ui_im_gewahlten_zeitraum), style = MaterialTheme.typography.titleLarge)
                 Text("${relevant.size} Aufnahmen · ${usageDuration(relevant.sumOf { it.durationMs })} Audio")
                 Text("${usageDuration(appUsage.sumOf { it.activeMs })} App im Vordergrund")
-                Text("Aufnahmen zählen nach ihrem Startzeitpunkt. Die App-Zeit wird seit diesem Update auf dem Gerät erfasst.",
+                Text(tr(R.string.ui_aufnahmen_zahlen_nach_ihrem_startzeitpunkt_die_),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
             EditorialPanel {
-                Text("Nach Uhrzeit", style = MaterialTheme.typography.titleLarge)
+                Text(tr(R.string.ui_nach_uhrzeit), style = MaterialTheme.typography.titleLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !showAppTime, onClick = { showAppTime = false }, label = { Text("Aufnahmedauer") })
-                    FilterChip(selected = showAppTime, onClick = { showAppTime = true }, label = { Text("App-Zeit") })
+                    FilterChip(selected = !showAppTime, onClick = { showAppTime = false }, label = { Text(tr(R.string.ui_aufnahmedauer)) })
+                    FilterChip(selected = showAppTime, onClick = { showAppTime = true }, label = { Text(tr(R.string.ui_app_zeit)) })
                 }
                 HourChart(hours)
             }
         }
-        item { Text("Nach Datum", style = MaterialTheme.typography.titleLarge) }
+        item { Text(tr(R.string.ui_nach_datum), style = MaterialTheme.typography.titleLarge) }
         items(days, key = { index -> today.minusDays(index.toLong()).toEpochDay() }) { index ->
             val date = today.minusDays(index.toLong())
             val items = byDay[date].orEmpty()
@@ -110,7 +110,7 @@ internal fun UsageScreen(recordings: List<RecordingItem>, onBack: () -> Unit) {
             EditorialPanel {
                 Text(date.format(dayDateFormat), style = MaterialTheme.typography.titleMedium)
                 Text("${items.size} Aufnahmen · ${usageDuration(items.sumOf { it.durationMs })} Audio")
-                Text("${usageDuration(active)} App im Vordergrund", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr(R.string.ui__1_s_app_im_vordergrund, usageDuration(active)), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -121,13 +121,13 @@ private fun HourChart(hours: List<Long>) {
     val peak = hours.indices.maxByOrNull { hours[it] } ?: return
     val max = hours[peak]
     if (max == 0L) {
-        Text("In diesem Zeitraum gibt es hier noch keine Aktivität.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr(R.string.ui_in_diesem_zeitraum_gibt_es_hier_noch_keine_akti), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     val color = MaterialTheme.colorScheme.primary
     val axisColor = MaterialTheme.colorScheme.outlineVariant
     val description = hours.mapIndexedNotNull { hour, ms -> if (ms > 0) "$hour Uhr ${usageDuration(ms)}" else null }.joinToString(", ")
-    Text("Am meisten um ${peak.toString().padStart(2, '0')} Uhr · ${usageDuration(max)}")
+    Text(tr(R.string.ui_am_meisten_um_1_s_uhr_2_s, peak.toString().padStart(2, '0'), usageDuration(max)))
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Canvas(Modifier.fillMaxWidth().height(100.dp).semantics { contentDescription = description }) {
             val width = size.width / hours.size

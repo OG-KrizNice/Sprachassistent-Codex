@@ -61,7 +61,7 @@ internal fun FormattedDayNote(richText: String) {
 }
 
 private enum class EditorTool(val label: String) {
-    FORMAT("Format"), FONT("Schrift"), TEXT("Textfarbe"), HIGHLIGHT("Textmarker")
+    FORMAT(tr(R.string.ui_format)), FONT(tr(R.string.ui_schrift)), TEXT(tr(R.string.ui_textfarbe)), HIGHLIGHT(tr(R.string.ui_textmarker))
 }
 
 @Composable
@@ -73,7 +73,7 @@ internal fun DayNoteEditor(richText: String, onClose: () -> Unit, onSave: (Strin
     var editor by remember { mutableStateOf<EditText?>(null) }
     var selected by remember { mutableStateOf<EditorTool?>(null) }
     var selection by remember { mutableStateOf<IntRange?>(null) }
-    var message by remember { mutableStateOf("Text auswählen und dann ein Werkzeug antippen.") }
+    var message by remember { mutableStateOf(tr(R.string.ui_text_auswahlen_und_dann_ein_werkzeug_antippen)) }
 
     fun format(change: (Editable, Int, Int) -> Unit) {
         val field = editor ?: return
@@ -84,13 +84,13 @@ internal fun DayNoteEditor(richText: String, onClose: () -> Unit, onSave: (Strin
         val start = range.first
         val end = range.last + 1
         if (start !in 0 until end || end > field.length() || field.text.isBlank()) {
-            message = "Bitte den Textabschnitt erneut markieren."
+            message = tr(R.string.ui_bitte_den_textabschnitt_erneut_markieren)
             return
         }
         change(field.text, start, end)
         selection = range
         field.setSelection(start, end)
-        message = "Formatierung angewendet."
+        message = tr(R.string.ui_formatierung_angewendet)
     }
 
     fun apply(span: CharacterStyle) = format { text, start, end ->
@@ -101,7 +101,7 @@ internal fun DayNoteEditor(richText: String, onClose: () -> Unit, onSave: (Strin
         onDismissRequest = onClose,
         modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 560.dp).fillMaxWidth(),
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = { Text("Notiz bearbeiten") },
+        title = { Text(tr(R.string.ui_notiz_bearbeiten)) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
@@ -128,12 +128,12 @@ internal fun DayNoteEditor(richText: String, onClose: () -> Unit, onSave: (Strin
                                 inputType = android.text.InputType.TYPE_CLASS_TEXT or
                                     android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                                     android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                                hint = "Deine Notiz"
+                                hint = tr(R.string.ui_deine_notiz)
                                 setText(styledNote(richText, dark, textColor), TextView.BufferType.EDITABLE)
                                 doAfterTextChanged {
                                     selection = null
                                     selected = null
-                                    message = "Text auswählen und dann ein Werkzeug antippen."
+                                    message = tr(R.string.ui_text_auswahlen_und_dann_ein_werkzeug_antippen)
                                 }
                                 editor = this
                             }
@@ -155,11 +155,11 @@ internal fun DayNoteEditor(richText: String, onClose: () -> Unit, onSave: (Strin
                                     if (start >= 0 && start < end) {
                                         selection = start until end
                                         selected = tool
-                                        message = "${end - start} Zeichen ausgewählt."
+                                        message = tr(R.string.ui__1_s_zeichen_ausgewahlt, end - start)
                                     } else {
                                         selected = null
                                         selection = null
-                                        message = "Bitte zuerst einen Textabschnitt markieren."
+                                        message = tr(R.string.ui_bitte_zuerst_einen_textabschnitt_markieren)
                                     }
                                 }
                             },
@@ -169,12 +169,12 @@ internal fun DayNoteEditor(richText: String, onClose: () -> Unit, onSave: (Strin
                 }
                 when (selected) {
                     EditorTool.FORMAT -> FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { apply(StyleSpan(Typeface.BOLD)) }) { Text("Fett") }
-                        TextButton(onClick = { apply(StyleSpan(Typeface.ITALIC)) }) { Text("Kursiv") }
-                        TextButton(onClick = { apply(StyleSpan(Typeface.BOLD_ITALIC)) }) { Text("Fett + kursiv") }
-                        TextButton(onClick = { apply(UnderlineSpan()) }) { Text("Unterstreichen") }
+                        TextButton(onClick = { apply(StyleSpan(Typeface.BOLD)) }) { Text(tr(R.string.ui_fett)) }
+                        TextButton(onClick = { apply(StyleSpan(Typeface.ITALIC)) }) { Text(tr(R.string.ui_kursiv)) }
+                        TextButton(onClick = { apply(StyleSpan(Typeface.BOLD_ITALIC)) }) { Text(tr(R.string.ui_fett_kursiv)) }
+                        TextButton(onClick = { apply(UnderlineSpan()) }) { Text(tr(R.string.ui_unterstreichen)) }
                         TextButton(onClick = { format { text, start, end -> clearNoteStyle(text, start, end) } }) {
-                            Text("Format löschen")
+                            Text(tr(R.string.ui_format_loschen))
                         }
                     }
                     EditorTool.FONT -> FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -196,9 +196,9 @@ internal fun DayNoteEditor(richText: String, onClose: () -> Unit, onSave: (Strin
         confirmButton = {
             TextButton(onClick = {
                 editor?.text?.let { text -> onSave(if (text.isBlank()) "" else encodeNote(text)) }
-            }) { Text("Speichern") }
+            }) { Text(tr(R.string.ui_speichern)) }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Abbrechen") } }
+        dismissButton = { TextButton(onClick = onClose) { Text(tr(R.string.ui_abbrechen)) } }
     )
 }
 
@@ -253,19 +253,19 @@ private fun styledNote(richText: String, dark: Boolean, textColor: Int): Spanned
 }
 
 private fun textPalette(base: Int) = listOf(
-    PaletteColor("Standard", base, reset = true),
-    PaletteColor("Rot", 0xFFAD2424.toInt(), 0xFFFF9C9C.toInt()),
-    PaletteColor("Orange", 0xFF994800.toInt(), 0xFFFFB77A.toInt()),
-    PaletteColor("Blau", 0xFF1952A6.toInt(), 0xFF9AC9FF.toInt()),
-    PaletteColor("Grün", 0xFF1B693D.toInt(), 0xFF9DE3AB.toInt()),
-    PaletteColor("Violett", 0xFF6A348C.toInt(), 0xFFE0B5FF.toInt())
+    PaletteColor(tr(R.string.ui_standard), base, reset = true),
+    PaletteColor(tr(R.string.ui_rot), 0xFFAD2424.toInt(), 0xFFFF9C9C.toInt()),
+    PaletteColor(tr(R.string.ui_orange), 0xFF994800.toInt(), 0xFFFFB77A.toInt()),
+    PaletteColor(tr(R.string.ui_blau), 0xFF1952A6.toInt(), 0xFF9AC9FF.toInt()),
+    PaletteColor(tr(R.string.ui_grun), 0xFF1B693D.toInt(), 0xFF9DE3AB.toInt()),
+    PaletteColor(tr(R.string.ui_violett), 0xFF6A348C.toInt(), 0xFFE0B5FF.toInt())
 )
 
 private val markerPalette = listOf(
-    PaletteColor("Gelb", 0xFFFFE880.toInt(), 0xFF594708.toInt()),
-    PaletteColor("Grün", 0xFFBFECA8.toInt(), 0xFF295638.toInt()),
-    PaletteColor("Rosa", 0xFFFCC1DF.toInt(), 0xFF62304D.toInt()),
-    PaletteColor("Blau", 0xFFB2DBFF.toInt(), 0xFF284D70.toInt()),
-    PaletteColor("Orange", 0xFFFFCAA4.toInt(), 0xFF663D25.toInt()),
-    PaletteColor("Ohne Marker", Color.TRANSPARENT)
+    PaletteColor(tr(R.string.ui_gelb), 0xFFFFE880.toInt(), 0xFF594708.toInt()),
+    PaletteColor(tr(R.string.ui_grun), 0xFFBFECA8.toInt(), 0xFF295638.toInt()),
+    PaletteColor(tr(R.string.ui_rosa), 0xFFFCC1DF.toInt(), 0xFF62304D.toInt()),
+    PaletteColor(tr(R.string.ui_blau), 0xFFB2DBFF.toInt(), 0xFF284D70.toInt()),
+    PaletteColor(tr(R.string.ui_orange), 0xFFFFCAA4.toInt(), 0xFF663D25.toInt()),
+    PaletteColor(tr(R.string.ui_ohne_marker), Color.TRANSPARENT)
 )

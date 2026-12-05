@@ -30,8 +30,13 @@ import java.util.UUID
 class AssistantApplication : Application() {
     internal val analysis by lazy { LocalAiViewModel(this) }
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLanguage.wrap(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
+        AppLanguage.initialize(this)
         CoroutineScope(Dispatchers.IO).launch {
             runCatching { AutomaticAnalysis.resumePending(this@AssistantApplication) }
         }
@@ -47,6 +52,11 @@ internal object AutomaticAnalysis {
         val date = recordingDay(file)
         markPending(context, date)
         enqueue(context, date, file.name)
+    }
+
+    fun noteSaved(context: Context, date: LocalDate) {
+        markPending(context, date)
+        enqueue(context, date, policy = ExistingWorkPolicy.APPEND_OR_REPLACE)
     }
 
     fun resumePending(context: Context) {
@@ -89,13 +99,18 @@ internal object AutomaticAnalysis {
 
     private fun pendingRoot(context: Context) = File(context.filesDir, "automatic-analysis")
 
-    private fun enqueue(context: Context, date: LocalDate, recording: String? = null) {
+    private fun enqueue(
+        context: Context,
+        date: LocalDate,
+        recording: String? = null,
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP
+    ) {
         val request = OneTimeWorkRequestBuilder<AutomaticAnalysisWorker>()
             .setInputData(workDataOf(DATE to date.toString(), RECORDING to recording))
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
-            "automatic-day-${recording ?: date}", ExistingWorkPolicy.KEEP, request
+            "automatic-day-${recording ?: date}", policy, request
         )
     }
 
@@ -128,16 +143,16 @@ class AutomaticAnalysisWorker(context: Context, private val parameters: WorkerPa
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Automatische Auswertung", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, tr(R.string.ui_automatische_auswertung), NotificationManager.IMPORTANCE_LOW)
         )
         val open = PendingIntent.getActivity(
             applicationContext, 4231, Intent(applicationContext, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notification = Notification.Builder(applicationContext, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Aufnahmen werden ausgewertet")
-            .setContentText("Transkription und Tageszusammenfassung laufen lokal.")
+            .setSmallIcon(R.drawable.ic_voice_notification)
+            .setContentTitle(tr(R.string.ui_tagesinhalte_werden_ausgewertet))
+            .setContentText(tr(R.string.ui_die_auswertung_lauft_lokal_auf_diesem_gerat))
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

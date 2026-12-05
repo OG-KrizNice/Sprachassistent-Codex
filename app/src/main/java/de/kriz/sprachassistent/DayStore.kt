@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.text.Spanned
+import android.text.SpannableStringBuilder
 import android.util.AtomicFile
 import org.json.JSONObject
 import java.io.File
@@ -95,6 +96,17 @@ internal class DayStore(private val context: Context) {
             throw error
         }
         updated
+    }
+
+    fun appendManualText(date: LocalDate, text: String): DayNote {
+        val entry = text.trim()
+        require(entry.isNotEmpty()) { "Bitte gib zuerst Text ein." }
+        return update(date) { current ->
+            val merged = SpannableStringBuilder(current.formattedNote)
+            if (merged.isNotEmpty()) merged.append("\n\n")
+            merged.append(entry)
+            current.copy(richText = encodeNote(merged))
+        }
     }
 
     fun attachments(date: LocalDate): List<DayAttachment> =
