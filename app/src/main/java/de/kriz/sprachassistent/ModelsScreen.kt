@@ -49,6 +49,7 @@ internal fun ModelsScreen(
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    val ui = LocalAssistantUi.current
     val download by ModelDownloadService.state.collectAsStateWithLifecycle()
     val downloader = remember(context) { ModelDownloader(context) }
     val partialBytes = remember(download.active, download.message) {
@@ -100,6 +101,23 @@ internal fun ModelsScreen(
                     }
                 }
                 ImportedThemeSettings(themes)
+                Text("Oberflächengröße · ${kotlin.math.round(ui.scale * 100).toInt()} %")
+                androidx.compose.material3.Slider(
+                    value = ui.scale, onValueChange = ui::setUiScale,
+                    valueRange = 0.8f..1.25f, steps = 8
+                )
+                TextButton(onClick = { ui.setUiScale(1f) }) { Text("Auf 100 % zurücksetzen") }
+            }
+        }
+        item {
+            EditorialPanel {
+                Text("Spracheingabe im Gedächtnis", style = MaterialTheme.typography.titleLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VoiceInput.entries.forEach { option ->
+                        FilterChip(ui.voice == option, { ui.selectVoice(option) }, label = { Text(option.label) })
+                    }
+                }
+                if (ui.voice == VoiceInput.MURENA) Text("Murena verwendet die in Android aktive Tastatur. Wähle die Murena-Spracheingabe dort einmal aus.")
             }
         }
         item { LanguageSettings() }

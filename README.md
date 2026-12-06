@@ -1,6 +1,11 @@
-# Sprachassistent
+# Shelby · Sprachassistent
 
 Android-App für deutsche Offline-Transkription, lokale KI-Auswertung und Tagesnotizen. Die App zeichnet Sprache auf, transkribiert sie mit Vosk und kann mit Gemma Tageszusammenfassungen und Korrekturvorschläge erzeugen. Das deutsche Sprachmodell und das KI-Modell werden separat in den Einstellungen geladen. Die Auswertung läuft auf dem Gerät.
+
+- **Tage** öffnet die Zusammenfassung von heute. Wischen oder die Datumstasten blättern durch vergangene Tage.
+- **Übersicht** bündelt Aufnahme, manuelle Texteingabe und das Tagesarchiv.
+- **Gedächtnis** macht aus Tagesnotizen und Transkripten Vorschläge für Aufgaben, Erinnerungen, Merkpunkte und Aktivitäten. Übernommene Einträge lassen sich abhaken, ausblenden und wieder einblenden. Termine können an die Android-Kalender-App übergeben werden.
+- **Darstellung** bietet 45 mitgelieferte Paletten in Hell und Dunkel auf Basis der [Canva-Palettenübersicht](https://www.canva.com/de_de/lernen/schoene-farbpaletten-und-farbkombinationen/). Eigene Designs lassen sich weiterhin importieren.
 
 ![App-Vorschau mit Startseite, Tageszusammenfassung und zwei Beispielaufnahmen](docs/sprachassistent-vorschau.gif)
 

@@ -70,10 +70,14 @@ internal fun parseSharedTheme(source: String): SharedTheme {
     }
     val palettes = root.getJSONObject("palettes")
     val gradients = if (root.has("gradients")) root.getJSONObject("gradients") else null
-    fun palette(key: String) = SharedPalette(
-        readThemeColors(palettes.getJSONObject(key), paletteColors, requireAll = true),
-        if (gradients?.has(key) == true) readGradient(gradients.getJSONObject(key)) else null
-    )
+    fun palette(key: String): SharedPalette {
+        val source = palettes.getJSONObject(key)
+        val colors = readThemeColors(source, paletteColors, requireAll = true).toMutableMap()
+        for (role in listOf("inactiveTab", "onInactiveTab")) {
+            if (source.has(role)) colors[role] = parseThemeColor(source.opt(role))
+        }
+        return SharedPalette(colors, if (gradients?.has(key) == true) readGradient(gradients.getJSONObject(key)) else null)
+    }
     return SharedTheme(name, mode, palette("light"), palette("dark"))
 }
 
@@ -116,7 +120,16 @@ private fun readGradient(obj: JSONObject): SharedGradient {
     return SharedGradient(angle, values)
 }
 
-internal class ThemeLibraryStore(private val context: Context) {
+internal fun loadBundledCatalog(context: Context): Map<String, SharedTheme> {
+    val source = context.resources.openRawResource(R.raw.canva_themes_catalog).bufferedReader().use { it.readText() }
+    val entries = JSONObject(source).getJSONArray("themes")
+    return (0 until entries.length()).associate { index ->
+        val entry = entries.getJSONObject(index)
+        entry.getString("id") to parseSharedTheme(entry.toString())
+    }
+}
+
+internal class ThemeLibraryStore(private val context: Context, private val catalogIds: Set<String>) {
     private val preferences = context.getSharedPreferences("shared_app_themes", Context.MODE_PRIVATE)
 
     fun load(): ThemeLibrary = runCatching {
@@ -131,7 +144,7 @@ internal class ThemeLibraryStore(private val context: Context) {
             }.getOrNull()
         }.distinctBy { it.id }
         val override = Appearance.entries.firstOrNull { it.name == document.optString("override") }
-        val selected = document.optString("selected").takeIf { id -> entries.any { it.id == id } }
+        val selected = document.optString("selected").takeIf { id -> id in catalogIds || entries.any { it.id == id } }
         ThemeLibrary(entries, selected, if (selected != null) override else null)
     }.getOrDefault(ThemeLibrary())
 

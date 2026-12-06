@@ -147,6 +147,7 @@ internal fun AssistantTheme(
 @Composable
 internal fun EditorialPanel(
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
@@ -156,8 +157,8 @@ internal fun EditorialPanel(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(if (compact) 11.dp else 18.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 10.dp),
             content = content
         )
     }

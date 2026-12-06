@@ -4,20 +4,22 @@
   "mode": "system",
   "palettes": {
     "light": {
-      "background": "#f3f0ea",
-      "surface": "#fffdfa",
-      "raised": "#eeebe4",
-      "line": "#777d70",
-      "primary": "#202720",
-      "text": "#20221d",
-      "muted": "#555b51",
-      "focus": "#425743",
-      "error": "#9a2d2a",
-      "onPrimary": "#ffffff",
-      "statusBar": "#fffdfa",
-      "onStatusBar": "#20221d",
-      "navigationBar": "#fffdfa",
-      "onNavigationBar": "#20221d"
+      "background": "#cbd3cb",
+      "surface": "#ccd3cb",
+      "raised": "#c7d0c6",
+      "line": "#485344",
+      "primary": "#2b4002",
+      "text": "#4a5b39",
+      "muted": "#4f5e48",
+      "focus": "#4f6a48",
+      "error": "#9b1000",
+      "onPrimary": "#c9ccc6",
+      "statusBar": "#ccd3cb",
+      "onStatusBar": "#455535",
+      "navigationBar": "#c0c9be",
+      "onNavigationBar": "#455535",
+      "inactiveTab": "#c2cbc0",
+      "onInactiveTab": "#455535"
     },
     "dark": {
       "background": "#131713",
@@ -38,15 +40,27 @@
   },
   "gradients": {
     "light": {
-      "angle": 115,
+      "angle": 156,
       "stops": [
         {
           "at": 0,
-          "color": "#fffdfa"
+          "color": "#446604"
+        },
+        {
+          "at": 25,
+          "color": "#c9ccc6"
+        },
+        {
+          "at": 50,
+          "color": "#446604"
+        },
+        {
+          "at": 75,
+          "color": "#2b4002"
         },
         {
           "at": 100,
-          "color": "#202720"
+          "color": "#c9ccc6"
         }
       ]
     },

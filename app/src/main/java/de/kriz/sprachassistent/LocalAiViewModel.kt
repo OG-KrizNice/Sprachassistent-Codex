@@ -357,6 +357,14 @@ class LocalAiViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    internal suspend fun generateMemory(instruction: String, input: String): String = engineLock.withLock {
+        withContext(engineDispatcher) {
+            check(downloader.isInstalled) { "Bitte Gemma in den Einstellungen laden." }
+            generate(getEngine(), instruction, input)
+                .ifBlank { throw IOException("Gemma hat keine Antwort geliefert.") }
+        }
+    }
+
     internal suspend fun processNews(text: String, method: String): String = engineLock.withLock {
         withContext(engineDispatcher) {
             check(downloader.isInstalled) { "Bitte Gemma in den Einstellungen des Sprachassistenten laden." }

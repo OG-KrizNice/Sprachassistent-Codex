@@ -33,15 +33,15 @@ android {
         applicationId = "de.kriz.sprachassistent.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.3.1"
-        manifestPlaceholders["assistantLabel"] = "Sprachassistent"
+        versionCode = 23
+        versionName = "0.4.0"
+        manifestPlaceholders["assistantLabel"] = "Shelby"
     }
 
     buildTypes.getByName("debug") {
         if (!migrationBuild) {
             applicationIdSuffix = ".debug"
-            manifestPlaceholders["assistantLabel"] = "Sprachassistent Debug"
+            manifestPlaceholders["assistantLabel"] = "Shelby Debug"
         }
     }
 

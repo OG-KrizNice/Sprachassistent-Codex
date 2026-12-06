@@ -52,6 +52,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +89,8 @@ import java.time.LocalDate
 class MainActivity : ComponentActivity() {
     private val usageTracker by lazy { UsageTracker(this) }
     private var openModelsRequest by mutableStateOf(0)
+    private var openMemoryRequest by mutableStateOf(0)
+    private var memoryCompletionId by mutableStateOf<String?>(null)
     private var recordingChanged by mutableStateOf(false)
     private var recordingErrorSignal by mutableStateOf(0)
 
@@ -141,16 +144,20 @@ class MainActivity : ComponentActivity() {
             .bufferedReader().use { parseSharedTheme(it.readText()) }
         val stored = Appearance.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: bundledTheme.mode
         setContent {
+            val ui = remember { AssistantUiPreferences(preferences) }
+            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
             var defaultAppearance by remember { mutableStateOf(stored) }
             val themes = rememberThemeControls()
-            val imported = themes.library.selected?.theme
+            val catalogTheme = themes.catalog[themes.library.selectedId]
+            val imported = themes.library.selected?.theme ?: catalogTheme
             val appearance = if (imported == null) defaultAppearance else themes.library.modeOverride ?: imported.mode
             val dark = when (appearance) {
                 Appearance.SYSTEM -> isSystemInDarkTheme()
                 Appearance.LIGHT -> false
                 Appearance.DARK -> true
             }
-            val palette = (imported ?: bundledTheme).palette(dark)
+            val palette = (if (catalogTheme != null && appearance == Appearance.SYSTEM) bundledTheme
+                else imported ?: bundledTheme).palette(dark)
             LaunchedEffect(dark, palette) {
                 val transparent = android.graphics.Color.TRANSPARENT
                 val statusColor = palette["statusBar"]
@@ -174,6 +181,9 @@ class MainActivity : ComponentActivity() {
             }
             AssistantTheme(dark, palette) {
                 androidx.compose.runtime.CompositionLocalProvider(
+                    LocalAssistantUi provides ui,
+                    androidx.compose.ui.platform.LocalDensity provides
+                        androidx.compose.ui.unit.Density(baseDensity.density * 0.9f * ui.scale, baseDensity.fontScale),
                     androidx.compose.ui.platform.LocalLayoutDirection provides
                         if (AppLanguage.locale.language == "ar") androidx.compose.ui.unit.LayoutDirection.Rtl
                         else androidx.compose.ui.unit.LayoutDirection.Ltr
@@ -185,7 +195,8 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         SharedSystemBars(palette, Modifier.matchParentSize())
                         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                            HomeScreen(recordingChanged, recordingErrorSignal, openModelsRequest, appearance, themes) { theme ->
+                            HomeScreen(recordingChanged, recordingErrorSignal, openModelsRequest, openMemoryRequest,
+                                memoryCompletionId, { memoryCompletionId = null }, appearance, themes) { theme ->
                                 if (imported != null) themes.onMode(theme)
                                 else {
                                     preferences.edit().putString("theme", theme.name).apply()
@@ -206,6 +217,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openModelsFrom(intent: Intent) {
+        if (intent.action == OPEN_MEMORY || intent.action == COMPLETE_MEMORY) {
+            memoryCompletionId = if (intent.action == COMPLETE_MEMORY) intent.getStringExtra(MEMORY_ENTRY_ID) else null
+            openMemoryRequest++
+            intent.action = null
+        }
         if (intent.action == ModelDownloadService.OPEN_MODELS) {
             openModelsRequest++
             intent.action = null
@@ -229,6 +245,9 @@ private fun HomeScreen(
     recordingChanged: Boolean,
     recordingErrorSignal: Int,
     openModelsRequest: Int,
+    openMemoryRequest: Int,
+    memoryCompletionId: String?,
+    onMemoryActionHandled: () -> Unit,
     appearance: Appearance,
     themes: ThemeControls,
     onAppearance: (Appearance) -> Unit
@@ -249,11 +268,44 @@ private fun HomeScreen(
     LaunchedEffect(openModelsRequest) { if (openModelsRequest > 0) showModels = true }
     val dayStore = remember(context) { DayStore(context.applicationContext) }
     var showUsage by rememberSaveable { mutableStateOf(false) }
+    var showMemory by rememberSaveable { mutableStateOf(false) }
+    val memory = rememberMemoryController()
+    val memoryNavigationState = rememberSaveableStateHolder()
+    LaunchedEffect(showMemory) { if (showMemory) memory.load() }
     val homeListState = rememberLazyListState()
     var selectedDay by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(openMemoryRequest) {
+        if (openMemoryRequest > 0) {
+            showModels = false
+            showUsage = false
+            selectedDay = null
+            showMemory = true
+        }
+    }
     var manualTextDay by rememberSaveable { mutableStateOf<String?>(null) }
     var editingTranscript by remember { mutableStateOf(false) }
     var question by remember { mutableStateOf("") }
+    val completionEntries = memory.archive?.entries
+    val completion = completionEntries?.firstOrNull {
+        it.id == memoryCompletionId && it.actionable && it.status == MemoryStatus.OPEN
+    }
+    LaunchedEffect(memoryCompletionId, completionEntries) {
+        if (memoryCompletionId != null && completionEntries != null && completion == null) onMemoryActionHandled()
+    }
+    if (completion != null) {
+        AlertDialog(
+            onDismissRequest = onMemoryActionHandled,
+            title = { Text("Als erledigt markieren?") },
+            text = { Text(completion.title) },
+            confirmButton = {
+                TextButton(onClick = {
+                    memory.edit(completion.copy(status = MemoryStatus.DONE))
+                    onMemoryActionHandled()
+                }, enabled = memory.progress == null) { Text("Erledigt") }
+            },
+            dismissButton = { TextButton(onClick = onMemoryActionHandled) { Text("Abbrechen") } }
+        )
+    }
     val mediaPlayer = remember { MediaPlayer() }
     var preparedPath by remember { mutableStateOf<String?>(null) }
 
@@ -396,14 +448,28 @@ private fun HomeScreen(
         )
     }
 
+    val today = LocalDate.now()
+    val availableDays = remember(recordings, aiState.dayRevision, selectedDay, today) {
+        (recordings.map { it.day } + dayStore.dates() + today).distinct().sortedDescending()
+    }
     val date = selectedDay?.let(LocalDate::parse)
+    val rightToLeft = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     if (showModels) {
         ModelsScreen(aiState, appearance, onAppearance, themes, onPrepareSpeech = aiViewModel::prepareGermanSpeech, onBack = { showModels = false })
     } else if (showUsage) {
         UsageScreen(recordings, onBack = { showUsage = false })
     } else if (date != null) {
-        key(date) {
-            DayScreen(
+        val oldest = minOf(availableDays.last(), date)
+        val previous = { selectedDay = date.minusDays(1).toString() }
+        val next = { selectedDay = date.plusDays(1).toString() }
+        Column(Modifier.fillMaxSize().assistantSwipe(
+            rightToLeft, onPrevious = previous.takeIf { date > oldest }, onNext = next.takeIf { date < today }
+        )) {
+            Header()
+            AssistantTabs(0, { tab ->
+                if (tab != 0) { selectedDay = null; showMemory = tab == 2 }
+            }, onSettings = { showModels = true })
+            key(date) { DayScreen(
                 date = date,
                 recordings = recordings.filter { it.day == date }.asReversed(),
                 aiState = aiState,
@@ -411,16 +477,46 @@ private fun HomeScreen(
                 onClose = { selectedDay = null },
                 onSettings = { showModels = true },
                 onError = { errorMessage = it },
-                recordingCard = recordingCard
-            )
+                recordingCard = recordingCard,
+                heading = {
+                    Text(if (date == today) "Heute · ${date.format(dayDateFormat)}" else date.format(dayDateFormat),
+                        style = MaterialTheme.typography.headlineSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = previous, enabled = date > oldest) { Text("‹ Älter") }
+                        TextButton(onClick = { selectedDay = today.toString() }, enabled = date != today) { Text("Heute") }
+                        TextButton(onClick = next, enabled = date < today) { Text("Neuer ›") }
+                    }
+                }
+            ) }
+        }
+    } else if (showMemory) {
+        Column(Modifier.fillMaxSize().assistantSwipe(rightToLeft, onPrevious = { showMemory = false })) {
+            Header()
+            AssistantTabs(2, { tab ->
+                if (tab == 0) selectedDay = today.toString()
+                if (tab == 1) showMemory = false
+            }, onSettings = { showModels = true })
+            memoryNavigationState.SaveableStateProvider("memory") {
+                MemoryScreen(
+                    memory = memory,
+                    ai = aiViewModel,
+                    modelInstalled = aiState.modelInstalled,
+                    onDay = { selectedDay = it.toString() },
+                    onSettings = { showModels = true },
+                    onBack = { showMemory = false }
+                )
+            }
         }
     } else {
-        val today = LocalDate.now()
-        val dates = (recordings.map { it.day } + dayStore.dates() + today).distinct().sortedDescending()
-        Column(Modifier.fillMaxSize()) {
-            Header(onSettings = { showModels = true })
+        Column(Modifier.fillMaxSize().assistantSwipe(rightToLeft,
+            onPrevious = { selectedDay = today.toString() }, onNext = { showMemory = true })) {
+            Header()
+            AssistantTabs(1, { tab ->
+                if (tab == 0) selectedDay = today.toString()
+                if (tab == 2) showMemory = true
+            }, onSettings = { showModels = true })
             HomeDays(
-                recordings, dates, today, homeListState,
+                recordings, availableDays, today, homeListState,
                 onOpen = { selectedDay = it.toString() },
                 onUsage = { showUsage = true },
                 footer = { PrivacyNote() }
@@ -574,21 +670,41 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun Header(onSettings: () -> Unit) {
-    val buttonBackground = if (LocalSharedPalette.current?.gradient == null) Color.Transparent
-        else MaterialTheme.colorScheme.surface
-    FlowRow(
-        modifier = Modifier.fillMaxWidth().sharedHeader().padding(horizontal = 20.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        itemVerticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(tr(R.string.ui_sprachassistent), style = MaterialTheme.typography.titleMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onSettings, colors = ButtonDefaults.textButtonColors(containerColor = buttonBackground)) {
-                Text(tr(R.string.ui_einstellungen))
-            }
+private fun AssistantTabs(selectedTab: Int, onSelect: (Int) -> Unit, onSettings: () -> Unit) {
+    val palette = LocalSharedPalette.current
+    val inactive = palette?.get("inactiveTab")
+    val inactiveText = palette?.get("onInactiveTab")
+    androidx.compose.material3.SecondaryTabRow(selectedTabIndex = selectedTab) {
+        listOf("Tage", "Übersicht", "Gedächtnis").forEachIndexed { index, label ->
+            val selected = index == selectedTab
+            androidx.compose.material3.Tab(
+                selected = selected,
+                onClick = { onSelect(index) },
+                modifier = if (!selected && inactive != null) Modifier.background(inactive) else Modifier,
+                unselectedContentColor = inactiveText ?: androidx.compose.material3.LocalContentColor.current,
+                text = { Text(label) }
+            )
         }
+        androidx.compose.material3.Tab(
+            selected = false, onClick = onSettings,
+            modifier = if (inactive != null) Modifier.background(inactive) else Modifier,
+            unselectedContentColor = inactiveText ?: androidx.compose.material3.LocalContentColor.current,
+            icon = {
+                androidx.compose.material3.Icon(
+                    androidx.compose.ui.res.painterResource(R.drawable.ic_shelby_settings),
+                    contentDescription = tr(R.string.ui_einstellungen)
+                )
+            }
+        )
     }
+}
+
+@Composable
+private fun Header() {
+    val gradient = LocalSharedPalette.current?.gradient
+    Text("Shelby", style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.fillMaxWidth().sharedHeader().padding(horizontal = 20.dp, vertical = 14.dp),
+        color = gradient?.stops?.firstOrNull()?.second?.let(::contrastForeground) ?: Color.Unspecified)
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
@@ -662,7 +778,7 @@ private fun RecordCard(isRecording: Boolean, onClick: () -> Unit) {
 private fun RecordCardPreview() {
     AssistantTheme {
         Column(Modifier.padding(20.dp)) {
-            Header(onSettings = {})
+            Header()
             RecordCard(isRecording = false, onClick = {})
         }
     }

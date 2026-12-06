@@ -175,7 +175,8 @@ internal fun DayScreen(
     onClose: () -> Unit,
     onSettings: () -> Unit,
     onError: (String) -> Unit,
-    recordingCard: @Composable (RecordingItem) -> Unit
+    recordingCard: @Composable (RecordingItem) -> Unit,
+    heading: (@Composable () -> Unit)? = null
 ) {
     BackHandler(onBack = onClose)
     val context = LocalContext.current
@@ -263,7 +264,10 @@ internal fun DayScreen(
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { EditorialHeading(date.format(dayDateFormat), tr(R.string.ui_alle_tage), onClose) }
+        item {
+            if (heading == null) EditorialHeading(date.format(dayDateFormat), tr(R.string.ui_alle_tage), onClose)
+            else heading()
+        }
         if (data == null) {
             item { Text(tr(R.string.ui_tag_wird_geladen)) }
         } else {

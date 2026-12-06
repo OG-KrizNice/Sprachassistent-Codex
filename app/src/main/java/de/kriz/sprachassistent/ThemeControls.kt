@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
 
 internal class ThemeControls(
     val library: ThemeLibrary,
+    val catalog: Map<String, SharedTheme>,
     val busy: Boolean,
     val message: String?,
     val onImport: () -> Unit,
@@ -41,7 +42,8 @@ internal class ThemeControls(
 @Composable
 internal fun rememberThemeControls(): ThemeControls {
     val context = LocalContext.current.applicationContext
-    val store = remember(context) { ThemeLibraryStore(context) }
+    val catalog = remember(context) { loadBundledCatalog(context) }
+    val store = remember(context, catalog) { ThemeLibraryStore(context, catalog.keys) }
     val scope = rememberCoroutineScope()
     var library by remember(store) { mutableStateOf(store.load()) }
     var busy by remember { mutableStateOf(false) }
@@ -81,7 +83,7 @@ internal fun rememberThemeControls(): ThemeControls {
     }
 
     return ThemeControls(
-        library, busy, message,
+        library, catalog, busy, message,
         onImport = { if (!busy) launcher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
         onSelect = { id -> if (library.selectedId != id) edit { it.select(id) } },
         onRemove = { id -> edit { it.remove(id) } },
@@ -91,13 +93,38 @@ internal fun rememberThemeControls(): ThemeControls {
 
 @Composable
 internal fun ImportedThemeSettings(controls: ThemeControls) {
+    var showCatalog by rememberSaveable { mutableStateOf(false) }
     Text(tr(R.string.ui_designsammlung), style = MaterialTheme.typography.titleMedium)
     FilterChip(
-        selected = controls.library.selected == null,
+        selected = controls.library.selectedId == null,
         onClick = { controls.onSelect(null) },
         enabled = !controls.busy,
         label = { Text(tr(R.string.ui_mitgeliefertes_design)) }
     )
+    val selectedCatalog = controls.catalog[controls.library.selectedId]
+    OutlinedButton(onClick = { showCatalog = true }, enabled = !controls.busy) {
+        Text(selectedCatalog?.name?.let { "Canva · $it" } ?: "Canva-Paletten (${controls.catalog.size})")
+    }
+    if (showCatalog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCatalog = false },
+            title = { Text("Canva-Paletten") },
+            text = {
+                androidx.compose.foundation.lazy.LazyColumn {
+                    items(controls.catalog.size) { index ->
+                        val (id, theme) = controls.catalog.entries.elementAt(index)
+                        TextButton(onClick = {
+                            controls.onSelect(id)
+                            showCatalog = false
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (id == controls.library.selectedId) "✓ ${theme.name}" else theme.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCatalog = false }) { Text("Schließen") } }
+        )
+    }
     controls.library.entries.forEach { entry ->
         Row(
             Modifier.fillMaxWidth(),
